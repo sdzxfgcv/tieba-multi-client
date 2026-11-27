@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="#FFF5F6F7">
+
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="贴吧浏览（免登录）" android:textSize="20sp" android:textStyle="bold"
+        android:gravity="center" android:paddingBottom="8dp" />
+
+    <EditText android:id="@+id/input" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="输入吧名或搜索关键词"
+        android:singleLine="true" android:imeOptions="actionSearch"
+        android:background="#FFFFFF" android:padding="10dp" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="8dp">
+        <Button android:id="@+id/btnForum" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="进吧" />
+        <Button android:id="@+id/btnSearch" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="搜索" />
+        <Button android:id="@+id/btnDir" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="目录" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="输入吧名后点「进吧」"
+        android:textSize="12sp" android:textColor="#FF666666" android:padding="6dp" />
+
+    <ListView android:id="@+id/list" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:divider="#FFE0E0E0"
+        android:dividerHeight="1dp" android:scrollingCache="false" />
+</LinearLayout>

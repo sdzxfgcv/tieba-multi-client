@@ -1,0 +1,88 @@
+package com.tieba.multi.client;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class DetailActivity extends Activity {
+    private ListView listView;
+    private TextView title, status;
+    private PostAdapter adapter;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private String tid;
+    private int page = 1;
+    private boolean loading = false;
+    private static final SimpleDateFormat DF = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA);
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_detail);
+        tid = getIntent().getStringExtra("tid");
+        title = findViewById(R.id.dTitle);
+        status = findViewById(R.id.dStatus);
+        listView = findViewById(R.id.dList);
+        title.setText(getIntent().getStringExtra("title"));
+        adapter = new PostAdapter(this);
+        listView.setAdapter(adapter);
+        load();
+    }
+
+    private void load() {
+        if (loading) return;
+        loading = true;
+        status.setText("加载中...");
+        new Thread(() -> {
+            try {
+                List<TiebaApi.PostItem> r = TiebaApi.getPosts(tid, page);
+                handler.post(() -> {
+                    if (page == 1) adapter.clear();
+                    adapter.addAll(r);
+                    adapter.notifyDataSetChanged();
+                    status.setText(r.isEmpty() ? "暂无楼层" : "已加载 " + adapter.getCount() + " 楼 · 上拉加载更多");
+                    loading = false;
+                });
+            } catch (Exception e) {
+                handler.post(() -> { status.setText("加载失败：" + e.getMessage()); loading = false; });
+            }
+        }).start();
+    }
+
+    private class PostAdapter extends ArrayAdapter<TiebaApi.PostItem> {
+        PostAdapter(Context c) { super(c, 0, new ArrayList<>()); }
+        @Override
+        public View getView(int pos, View convertView, ViewGroup parent) {
+            View v = convertView;
+            if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_post, parent, false);
+            TiebaApi.PostItem it = getItem(pos);
+            ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
+            ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author) + "  " + formatTime(it.time));
+            ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
+            return v;
+        }
+    }
+
+    private static String formatTime(String ts) {
+        try {
+            long t = Long.parseLong(ts);
+            if (t > 10000000000L) t /= 1000;
+            return DF.format(new Date(t * 1000));
+        } catch (Exception e) { return ""; }
+    }
+}
