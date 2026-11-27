@@ -75,9 +75,10 @@ public class MoreActivity extends Activity {
             });
         });
         findViewById(R.id.mProfile).setOnClickListener(v -> {
+            toast("用户资料接口在真机多需 BDUSS 登录态，匿名可能失败");
             final String uid = input.getText().toString().trim();
             if (uid.isEmpty()) { toast("请输入 uid（数字）"); return; }
-            run("用户资料", () -> {
+            run("用户资料(需登录)", () -> {
                 TiebaApi.UserProfile u = TiebaApi.getUserProfile(uid);
                 List<Row> rows = new ArrayList<>();
                 Row x = new Row();
@@ -91,30 +92,37 @@ public class MoreActivity extends Activity {
             });
         });
         findViewById(R.id.mUserPosts).setOnClickListener(v -> {
+            toast("用户发帖接口在真机多需 BDUSS 登录态，匿名可能失败");
             final String uid = input.getText().toString().trim();
             if (uid.isEmpty()) { toast("请输入 uid（数字）"); return; }
-            run("用户发帖", () -> toRows(TiebaApi.getUserPosts(uid, 1)));
+            run("用户发帖(需登录)", () -> toRows(TiebaApi.getUserPosts(uid, 1)));
         });
-        findViewById(R.id.mForumRec).setOnClickListener(v -> run("推荐吧信息", () -> {
+        findViewById(R.id.mForumRec).setOnClickListener(v -> run("推荐吧", () -> {
             JSONObject j = TiebaApi.getForumRecommend();
             List<Row> rows = new ArrayList<>();
-            java.util.Iterator<String> keys = j.keys();
-            while (keys.hasNext()) {
-                String k = keys.next();
-                Object val = j.opt(k);
-                if (val instanceof String || val instanceof Number || val instanceof Boolean) {
-                    Row x = new Row(); x.title = k; x.meta = String.valueOf(val); rows.add(x);
-                }
-            }
-            JSONArray topic = j.optJSONArray("topic");
-            if (topic != null) {
-                for (int i = 0; i < topic.length(); i++) {
-                    JSONObject t = topic.optJSONObject(i);
+            // 真正的推荐吧列表在 recommend_forum_info
+            JSONArray rec = j.optJSONArray("recommend_forum_info");
+            if (rec != null) {
+                for (int i = 0; i < rec.length(); i++) {
+                    JSONObject f = rec.optJSONObject(i);
                     Row x = new Row();
-                    x.title = t.optString("title", t.optString("name", ""));
-                    x.summary = t.optString("desc", t.optString("abstract", ""));
+                    x.title = f.optString("forum_name", "");
+                    x.meta = "成员 " + f.optString("member_count", "")
+                            + " · 帖子 " + f.optString("thread_count", "");
+                    x.summary = f.optString("slogan", "") + " · " + f.optString("recom_reason", "");
                     rows.add(x);
                 }
+            }
+            // 热门搜索词
+            JSONObject hs = j.optJSONObject("hot_search");
+            if (hs != null && !hs.optString("search_title", "").isEmpty()) {
+                Row x = new Row();
+                x.title = hs.optString("search_title", "");
+                x.summary = "热门搜索";
+                rows.add(x);
+            }
+            if (rows.isEmpty()) {
+                Row x = new Row(); x.title = "暂无推荐吧数据"; rows.add(x);
             }
             return rows;
         }));

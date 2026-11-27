@@ -6,7 +6,9 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +18,8 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +34,8 @@ public class MainActivity extends Activity {
     private EditText input;
     private ListView listView;
     private TextView status;
+    private HorizontalScrollView suggestScroll;
+    private LinearLayout suggestBox;
     private Button btnForum, btnSearch, btnDir;
     private ThreadAdapter adapter;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -37,6 +43,7 @@ public class MainActivity extends Activity {
     private String currentKw = "";
     private boolean searchMode = false;
     private boolean loading = false;
+    private Runnable suggestRunnable;
     private static final SimpleDateFormat DF = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA);
 
     @Override
@@ -47,6 +54,8 @@ public class MainActivity extends Activity {
         input = findViewById(R.id.input);
         listView = findViewById(R.id.list);
         status = findViewById(R.id.status);
+        suggestScroll = findViewById(R.id.suggestScroll);
+        suggestBox = findViewById(R.id.suggestBox);
         btnForum = findViewById(R.id.btnForum);
         btnSearch = findViewById(R.id.btnSearch);
         btnDir = findViewById(R.id.btnDir);
@@ -68,6 +77,17 @@ public class MainActivity extends Activity {
         });
         btnDir.setOnClickListener(v -> showForumDir());
         findViewById(R.id.btnMore).setOnClickListener(v -> startActivity(new Intent(this, MoreActivity.class)));
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(final Editable s) {
+                if (suggestRunnable != null) handler.removeCallbacks(suggestRunnable);
+                final String q = s.toString().trim();
+                if (q.isEmpty()) { suggestBox.removeAllViews(); suggestScroll.setVisibility(View.GONE); return; }
+                suggestRunnable = () -> autoSuggest(q);
+                handler.postDelayed(suggestRunnable, 500);
+            }
+        });
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { btnSearch.performClick(); return true; }
             return false;
@@ -93,6 +113,31 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    private void autoSuggest(final String q) {
+        new Thread(() -> {
+            try {
+                final List<TiebaApi.SuggestItem> items = TiebaApi.getSuggestions(q);
+                handler.post(() -> {
+                    suggestBox.removeAllViews();
+                    for (TiebaApi.SuggestItem it : items) {
+                        Button b = new Button(this);
+                        b.setText(it.name);
+                        b.setTextSize(12);
+                        b.setOnClickListener(v -> {
+                            input.setText(it.name);
+                            searchMode = false; currentKw = it.name; page = 1;
+                            loadThreads();
+                        });
+                        suggestBox.addView(b);
+                    }
+                    suggestScroll.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+                });
+            } catch (Exception e) {
+                handler.post(() -> suggestScroll.setVisibility(View.GONE));
+            }
+        }).start();
+    }
 
     private void loadThreads() {
         if (loading) return;

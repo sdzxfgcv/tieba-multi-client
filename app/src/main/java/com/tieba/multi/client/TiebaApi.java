@@ -415,22 +415,20 @@ public final class TiebaApi {
         String html = request(BASE + "/f/index/feedlist", p, false);
         List<ThreadItem> list = new ArrayList<>();
         Pattern li = Pattern.compile("<li[^>]*data-thread-id=\"(\\d+)\"[^>]*>(.*?)</li>", Pattern.DOTALL);
-        Pattern titlePat = Pattern.compile("<a[^>]*class=\"j_th_tit\"[^>]*>(.*?)</a>|<a[^>]*title=\"([^\"]*)\"[^>]*>", Pattern.DOTALL);
-        Pattern authorPat = Pattern.compile("class=\"tb_icon_author\"[^>]*title=\"([^\"]*)\"");
+        // 实际结构：<a ... class="title feed-item-link" title="标题" ...>
+        Pattern titlePat = Pattern.compile("class=\"title feed-item-link\"[^>]*title=\"([^\"]*)\"");
+        Pattern forumPat = Pattern.compile("class=\"n_name feed-forum-link\"[^>]*title=\"([^\"]*)\"");
         Matcher m = li.matcher(html);
         while (m.find()) {
             ThreadItem it = new ThreadItem();
             it.tid = m.group(1);
             String block = m.group(2);
             Matcher tm = titlePat.matcher(block);
-            if (tm.find()) {
-                it.title = tm.group(1) != null ? tm.group(1) : tm.group(2);
-                it.title = it.title.replaceAll("<[^>]+>", "").trim();
-            }
-            Matcher am = authorPat.matcher(block);
-            if (am.find()) it.author = am.group(1);
+            if (tm.find()) it.title = tm.group(1);
+            Matcher fm = forumPat.matcher(block);
+            if (fm.find()) it.forum = fm.group(1);
             it.summary = block.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
-            if (it.summary.length() > 120) it.summary = it.summary.substring(0, 120);
+            if (it.summary.length() > 100) it.summary = it.summary.substring(0, 100);
             list.add(it);
         }
         return list;
@@ -443,9 +441,10 @@ public final class TiebaApi {
         return new JSONObject(request(BASE + "/c/f/forum/forumrecommend", d, true));
     }
 
-    /** 12. 匿名 tbs token */
+    /** 12. 匿名 tbs token（HTTPS 会 301 跳 HTTP，直接用 HTTP 避免跨协议重定向失败） */
     public static String getTbs() throws Exception {
-        String text = request(BASE + "/dc/common/tbs", new LinkedHashMap<String, String>(), false);
+        String text = request("http://tieba.baidu.com/dc/common/tbs",
+                new LinkedHashMap<String, String>(), false);
         return new JSONObject(text).optString("tbs", "");
     }
 }
