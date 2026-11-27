@@ -2,6 +2,7 @@ package com.tieba.multi.client;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,15 +17,19 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 吧信息页：吧名/成员数/帖子数/简介/精品分类/吧务 */
+/** 吧信息页：吧名/成员数/帖子数/简介/精品分类(可点)/吧务 */
 public class ForumActivity extends Activity {
     private TextView title;
     private ListView listView;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MyAdapter adapter;
     private String kw;
+    private TiebaApi.ForumInfo info;
 
-    private static class Row { String title, meta, summary; }
+    private static class Row {
+        String title, meta, summary;
+        String cid; // 非空表示可点击进分类
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -35,38 +40,48 @@ public class ForumActivity extends Activity {
         title.setText("加载吧信息：" + kw);
         adapter = new MyAdapter(this);
         listView.setAdapter(adapter);
-        findViewById(R.id.fThreads).setOnClickListener(v -> {
-            android.content.Intent i = new android.content.Intent(this, MainActivity.class);
-            i.putExtra("kw", kw);
-            startActivity(i);
+        findViewById(R.id.fThreads).setOnClickListener(v -> openThreads("0"));
+        listView.setOnItemClickListener((p, v, pos, id) -> {
+            Row r = adapter.getItem(pos);
+            if (r != null && r.cid != null) openThreads(r.cid);
         });
         load();
+    }
+
+    private void openThreads(String cid) {
+        Intent i = new Intent(this, MainActivity.class);
+        i.putExtra("kw", kw);
+        i.putExtra("cid", cid);
+        i.putExtra("title", kw + (cid.equals("0") ? "" : " · 分类"));
+        startActivity(i);
     }
 
     private void load() {
         new Thread(() -> {
             try {
-                TiebaApi.ForumInfo f = TiebaApi.getForumInfo(kw);
+                info = TiebaApi.getForumInfo(kw);
                 List<Row> rows = new ArrayList<>();
                 Row r1 = new Row();
-                r1.title = f.name;
-                r1.meta = "fid=" + f.id + " · " + f.firstClass + " / " + f.secondClass;
-                r1.summary = f.slogan;
+                r1.title = info.name;
+                r1.meta = "fid=" + info.id + " · " + info.firstClass + " / " + info.secondClass;
+                r1.summary = info.slogan;
                 rows.add(r1);
                 Row r2 = new Row();
-                r2.title = "成员 " + f.memberNum + " · 主题 " + f.threadNum + " · 帖子 " + f.postNum;
-                r2.summary = "吧务：" + f.managers;
+                r2.title = "成员 " + info.memberNum + " · 主题 " + info.threadNum + " · 帖子 " + info.postNum;
+                r2.summary = "吧务：" + info.managers;
                 rows.add(r2);
-                if (f.goodClasses != null && !f.goodClasses.isEmpty()) {
-                    Row r3 = new Row();
-                    r3.title = "精品分类";
-                    r3.summary = f.goodClasses;
-                    rows.add(r3);
+                // 分类（可点）
+                for (int i = 0; i < info.classNames.size(); i++) {
+                    Row c = new Row();
+                    c.title = info.classNames.get(i);
+                    c.meta = "点击看该分类帖子";
+                    c.cid = info.classIds.get(i);
+                    rows.add(c);
                 }
                 final List<Row> result = rows;
                 handler.post(() -> {
                     adapter.clear(); adapter.addAll(result); adapter.notifyDataSetChanged();
-                    title.setText("吧信息 · " + f.name);
+                    title.setText("吧信息 · " + info.name);
                 });
             } catch (Exception e) {
                 handler.post(() -> title.setText("加载失败：" + e.getMessage()));
@@ -81,7 +96,9 @@ public class ForumActivity extends Activity {
             if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_thread, parent, false);
             Row r = getItem(pos);
             ((TextView) v.findViewById(R.id.tTitle)).setText(r.title);
-            ((TextView) v.findViewById(R.id.tMeta)).setText(r.meta);
+            TextView meta = v.findViewById(R.id.tMeta);
+            meta.setOnClickListener(null);
+            meta.setText(r.meta);
             ((TextView) v.findViewById(R.id.tSummary)).setText(r.summary);
             return v;
         }

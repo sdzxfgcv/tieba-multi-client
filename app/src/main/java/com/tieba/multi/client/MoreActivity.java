@@ -33,7 +33,7 @@ public class MoreActivity extends Activity {
     private ItemAdapter adapter;
 
     private static class Row {
-        String title, meta, summary, tid;
+        String title, meta, summary, tid, url;
     }
 
     @Override
@@ -51,7 +51,10 @@ public class MoreActivity extends Activity {
             List<Row> rows = new ArrayList<>();
             for (TiebaApi.TopicItem t : r) {
                 Row x = new Row();
-                x.title = t.name; x.meta = "话题 #" + t.id; x.summary = t.desc;
+                x.title = t.name;
+                x.meta = "讨论 " + t.discussNum + " · 话题 #" + t.id;
+                x.summary = t.desc;
+                x.url = "https://tieba.baidu.com/hottopic/browse/hottopic?topic_id=" + t.id;
                 rows.add(x);
             }
             return rows;
@@ -134,10 +137,14 @@ public class MoreActivity extends Activity {
 
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             Row r = adapter.getItem(pos);
-            if (r == null || TextUtils.isEmpty(r.tid)) return;
-            Intent i = new Intent(this, DetailActivity.class);
-            i.putExtra("tid", r.tid); i.putExtra("title", r.title);
-            startActivity(i);
+            if (r == null) return;
+            if (!TextUtils.isEmpty(r.url)) {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url)));
+            } else if (!TextUtils.isEmpty(r.tid)) {
+                Intent i = new Intent(this, DetailActivity.class);
+                i.putExtra("tid", r.tid); i.putExtra("title", r.title);
+                startActivity(i);
+            }
         });
     }
 

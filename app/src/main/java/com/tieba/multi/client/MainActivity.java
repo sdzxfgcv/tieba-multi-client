@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int page = 1;
     private String currentKw = "";
+    private String currentCid = "0";
     private boolean searchMode = false;
     private boolean loading = false;
     private Runnable suggestRunnable;
@@ -65,8 +66,10 @@ public class MainActivity extends Activity {
 
         // 从吧信息页跳转过来时自动加载该吧
         String initKw = getIntent().getStringExtra("kw");
+        String initCid = getIntent().getStringExtra("cid");
         if (initKw != null && !initKw.isEmpty()) {
             input.setText(initKw);
+            currentCid = (initCid == null || initCid.isEmpty()) ? "0" : initCid;
             searchMode = false; currentKw = initKw; page = 1;
             loadThreads();
         }
@@ -74,7 +77,7 @@ public class MainActivity extends Activity {
         btnForum.setOnClickListener(v -> {
             String kw = input.getText().toString().trim();
             if (kw.isEmpty()) { toast("请输入吧名"); return; }
-            searchMode = false; currentKw = kw; page = 1;
+            searchMode = false; currentKw = kw; currentCid = "0"; page = 1;
             loadThreads();
         });
         btnSearch.setOnClickListener(v -> {
@@ -154,7 +157,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 List<TiebaApi.ThreadItem> r = searchMode
-                        ? TiebaApi.search(currentKw, page) : TiebaApi.getThreads(currentKw, page);
+                        ? TiebaApi.search(currentKw, page) : TiebaApi.getThreads(currentKw, page, currentCid);
                 handler.post(() -> {
                     if (page == 1) adapter.clear();
                     adapter.addAll(r);

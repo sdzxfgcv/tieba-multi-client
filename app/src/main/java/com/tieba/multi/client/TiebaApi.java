@@ -33,31 +33,33 @@ public final class TiebaApi {
     private static final String APPBASE = "https://c.tieba.baidu.com";
 
     public static class ThreadItem {
-        public String tid, title, author, forum, summary, imageUrl, time, replyNum;
-        public String authorUid, authorPortrait;
+        public String tid = "", title = "", author = "", forum = "", summary = "", imageUrl = "", time = "", replyNum = "";
+        public String authorUid = "", authorPortrait = "";
     }
     public static class PostItem {
-        public String floor, author, time, content, pid;
+        public String floor = "", author = "", time = "", content = "", pid = "";
     }
     public static class ForumDir {
-        public String name;
+        public String name = "";
         public java.util.List<String> children = new ArrayList<>();
     }
     public static class TopicItem {
-        public String id, name, desc;
+        public String id = "", name = "", desc = "", picUrl = "", discussNum = "";
     }
     public static class UserProfile {
-        public String name, showName, avatar, gender, age, postNum, agreeNum, fans, follows, intro;
-        public String ip, level, levelScore, vipLevel, formerName, bgPic;
-        public String latestTitle, latestContent;
+        public String name = "", showName = "", avatar = "", gender = "", age = "", postNum = "", agreeNum = "", fans = "", follows = "", intro = "";
+        public String ip = "", level = "", levelScore = "", vipLevel = "", formerName = "", bgPic = "";
+        public String latestTitle = "", latestContent = "";
         public java.util.List<String> latestImages = new ArrayList<>();
     }
     public static class ForumInfo {
-        public String name, id, slogan, firstClass, secondClass;
-        public String memberNum, postNum, threadNum, avatar, managers, goodClasses;
+        public String name = "", id = "", slogan = "", firstClass = "", secondClass = "";
+        public String memberNum = "", postNum = "", threadNum = "", avatar = "", managers = "", goodClasses = "";
+        public java.util.List<String> classIds = new ArrayList<>();
+        public java.util.List<String> classNames = new ArrayList<>();
     }
     public static class SuggestItem {
-        public String name, forumId, memberNum;
+        public String name = "", forumId = "", memberNum = "";
     }
 
     private TiebaApi() {}
@@ -151,11 +153,17 @@ public final class TiebaApi {
         if (err != 0) throw new IOException("error_code=" + err + " " + j.optString("error_msg", ""));
     }
 
-    /** 1. 吧内帖子列表 */
+    /** 1. 吧内帖子列表（全部） */
     public static List<ThreadItem> getThreads(String kw, int pn) throws Exception {
+        return getThreads(kw, pn, "0");
+    }
+
+    /** 吧内帖子列表（按分类 cid；"0"=全部） */
+    public static List<ThreadItem> getThreads(String kw, int pn, String cid) throws Exception {
         Map<String, String> d = base();
         d.put("kw", kw); d.put("pn", String.valueOf(pn));
-        d.put("is_good", "0"); d.put("cid", ""); d.put("sort_type", "-1");
+        d.put("is_good", "0"); d.put("cid", cid == null || cid.isEmpty() ? "0" : cid);
+        d.put("sort_type", "-1");
         d.put("is_newfrs", "1"); d.put("is_newfeed", "1");
         d.put("rn", "30"); d.put("rn_need", "30"); d.put("tbs", "");
         signPc(d);
@@ -334,6 +342,8 @@ public final class TiebaApi {
             it.id = x.optString("topic_id", "");
             it.name = x.optString("topic_name", "");
             it.desc = x.optString("topic_desc", "");
+            it.picUrl = x.optString("topic_pic", "");
+            it.discussNum = x.optString("discuss_num", "");
             list.add(it);
         }
         return list;
@@ -450,8 +460,17 @@ public final class TiebaApi {
     public static List<ThreadItem> getFeedList(int pn) throws Exception {
         Map<String, String> p = new LinkedHashMap<>();
         p.put("is_new", "1"); p.put("tag_id", "like"); p.put("pn", String.valueOf(pn));
-        String html = request(BASE + "/f/index/feedlist", p, false);
+        String text = request(BASE + "/f/index/feedlist", p, false);
+        // 返回是 JSON：{"no":0,"data":{"html":"<li...>"}}，必须先取出 data.html
+        String html;
+        try {
+            JSONObject j = new JSONObject(text);
+            html = j.optJSONObject("data").optString("html", "");
+        } catch (Exception e) {
+            html = text; // 兜底：万一直接返回 HTML
+        }
         List<ThreadItem> list = new ArrayList<>();
+        if (html.isEmpty()) return list;
         Pattern li = Pattern.compile("<li[^>]*data-thread-id=\"(\\d+)\"[^>]*>(.*?)</li>", Pattern.DOTALL);
         // 实际结构：<a ... class="title feed-item-link" title="标题" ...>
         Pattern titlePat = Pattern.compile("class=\"title feed-item-link\"[^>]*title=\"([^\"]*)\"");
@@ -518,8 +537,11 @@ public final class TiebaApi {
             for (int i = 0; i < gc.length(); i++) {
                 JSONObject x = gc.optJSONObject(i);
                 if (x == null) continue;
+                String cname = x.optString("class_name", "");
                 if (sb.length() > 0) sb.append(" / ");
-                sb.append(x.optString("class_name", ""));
+                sb.append(cname);
+                fi.classNames.add(cname);
+                fi.classIds.add(x.optString("class_id", "0"));
             }
             fi.goodClasses = sb.toString();
         }
