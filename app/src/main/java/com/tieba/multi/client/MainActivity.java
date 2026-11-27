@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
             loadThreads();
         });
         btnDir.setOnClickListener(v -> showForumDir());
+        findViewById(R.id.btnMore).setOnClickListener(v -> startActivity(new Intent(this, MoreActivity.class)));
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { btnSearch.performClick(); return true; }
             return false;
@@ -106,7 +107,7 @@ public class MainActivity extends Activity {
                     adapter.addAll(r);
                     adapter.notifyDataSetChanged();
                     status.setText(r.isEmpty() && page == 1 ? "无结果，可试试其他吧名/关键词"
-                            : "共 " + adapter.getCount() + " 条 · 上拉加载更多");
+                            : "共 " + adapter.getCount() + " 条 · 上拉加载更多 · 右上「更多」含热榜/联想等");
                     loading = false;
                 });
             } catch (Exception e) {

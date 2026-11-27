@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="10dp" android:background="#FFF5F6F7">
+
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="更多免登录 API" android:textSize="18sp" android:textStyle="bold"
+        android:gravity="center" android:paddingBottom="6dp" />
+
+    <EditText android:id="@+id/mInput" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="联想关键词 / 用户 uid"
+        android:singleLine="true" android:background="#FFFFFF" android:padding="9dp" />
+
+    <GridView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:numColumns="3" android:verticalSpacing="4dp" android:horizontalSpacing="4dp"
+        android:id="@+id/mButtons" android:visibility="gone" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="6dp">
+        <Button android:id="@+id/mTopic" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="热榜" android:textSize="12sp" />
+        <Button android:id="@+id/mFeed" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="推荐" android:textSize="12sp" />
+        <Button android:id="@+id/mSuggest" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="联想" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="2dp">
+        <Button android:id="@+id/mProfile" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="用户资料" android:textSize="12sp" />
+        <Button android:id="@+id/mUserPosts" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="用户发帖" android:textSize="12sp" />
+        <Button android:id="@+id/mForumRec" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="推荐吧" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="2dp">
+        <Button android:id="@+id/mTbs" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="tbs" android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/mStatus" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="选择功能"
+        android:textSize="12sp" android:textColor="#FF666666" android:padding="5dp" />
+
+    <ListView android:id="@+id/mList" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:divider="#FFE0E0E0"
+        android:dividerHeight="1dp" />
+</LinearLayout>

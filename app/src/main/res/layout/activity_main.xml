@@ -20,6 +20,8 @@
             android:layout_height="wrap_content" android:text="搜索" />
         <Button android:id="@+id/btnDir" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="目录" />
+        <Button android:id="@+id/btnMore" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="更多" />
     </LinearLayout>
 
     <TextView android:id="@+id/status" android:layout_width="match_parent"

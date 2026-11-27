@@ -18,52 +18,69 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** 百度贴吧匿名浏览 API（PC 签名 JSON 接口，实测免登录可用） */
+/** 百度贴吧匿名浏览 API（实测免登录可用接口全量集合） */
 public final class TiebaApi {
     private static final String TAG = "TiebaApi";
     private static final String PC_SALT = "36770b1f34c9bbf2e7d1a99d2b82fa9e";
+    private static final String APP_SALT = "tiebaclient!!!";
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     private static final String BASE = "https://tieba.baidu.com";
+    private static final String APPBASE = "https://c.tieba.baidu.com";
 
     public static class ThreadItem {
         public String tid, title, author, forum, summary, imageUrl, time, replyNum;
     }
-
     public static class PostItem {
-        public String floor, author, time, content;
+        public String floor, author, time, content, pid;
     }
-
     public static class ForumDir {
         public String name;
         public java.util.List<String> children = new ArrayList<>();
     }
+    public static class TopicItem {
+        public String id, name, desc;
+    }
+    public static class UserProfile {
+        public String name, showName, avatar, gender, age, postNum, agreeNum, fans, follows, intro;
+    }
+    public static class SuggestItem {
+        public String name, forumId, memberNum;
+    }
 
     private TiebaApi() {}
 
-    private static String md5(String s) throws Exception {
+    private static String md5(String s, boolean upper) throws Exception {
         MessageDigest md = MessageDigest.getInstance("MD5");
         byte[] bytes = md.digest(s.getBytes(StandardCharsets.UTF_8));
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) sb.append(String.format("%02x", b & 0xff));
-        return sb.toString();
+        return upper ? sb.toString().toUpperCase() : sb.toString();
     }
 
-    private static void sign(Map<String, String> d) throws Exception {
+    private static void sign(Map<String, String> d, String salt, boolean upper) throws Exception {
         List<String> keys = new ArrayList<>(d.keySet());
         Collections.sort(keys);
         StringBuilder sb = new StringBuilder();
-        for (String k : keys) sb.append(k).append('=').append(d.get(k));
-        sb.append(PC_SALT);
-        d.put("sign", md5(sb.toString()));
+        for (String k : keys) {
+            String v = d.get(k);
+            if (v == null) continue;
+            sb.append(k).append('=').append(v);
+        }
+        sb.append(salt);
+        d.put("sign", md5(sb.toString(), upper));
     }
+    private static void signPc(Map<String, String> d) throws Exception { sign(d, PC_SALT, false); }
+    private static void signApp(Map<String, String> d) throws Exception { sign(d, APP_SALT, true); }
 
     private static String encode(Map<String, String> d) throws Exception {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, String> e : d.entrySet()) {
+            if (e.getValue() == null) continue;
             if (sb.length() > 0) sb.append('&');
             sb.append(URLEncoder.encode(e.getKey(), "UTF-8"))
               .append('=').append(URLEncoder.encode(e.getValue(), "UTF-8"));
@@ -89,9 +106,7 @@ public final class TiebaApi {
                 byte[] body = encode(params).getBytes(StandardCharsets.UTF_8);
                 conn.setFixedLengthStreamingMode(body.length);
                 OutputStream os = conn.getOutputStream();
-                os.write(body);
-                os.flush();
-                os.close();
+                os.write(body); os.flush(); os.close();
             }
             int code = conn.getResponseCode();
             BufferedReader br = new BufferedReader(new InputStreamReader(
@@ -101,6 +116,7 @@ public final class TiebaApi {
             while ((line = br.readLine()) != null) sb.append(line);
             br.close();
             if (code != 200) throw new IOException("HTTP " + code + ": " + sb.substring(0, Math.min(200, sb.length())));
+            if (sb.indexOf("百度安全验证") >= 0) throw new IOException("触发百度安全验证，请稍后重试");
             return sb.toString();
         } catch (Exception e) {
             Log.e(TAG, "request error", e);
@@ -116,26 +132,31 @@ public final class TiebaApi {
         d.put("_client_type", "20");
         return d;
     }
+    private static Map<String, String> appBase() {
+        Map<String, String> d = new LinkedHashMap<>();
+        d.put("_client_type", "2");
+        d.put("_client_version", "12.64.1.1");
+        return d;
+    }
+    private static void checkError(JSONObject j) throws IOException {
+        int err = j.optInt("error_code", 0);
+        if (err != 0) throw new IOException("error_code=" + err + " " + j.optString("error_msg", ""));
+    }
 
-    /** 吧内帖子列表；pn 为页码（从 1 开始） */
+    /** 1. 吧内帖子列表 */
     public static List<ThreadItem> getThreads(String kw, int pn) throws Exception {
         Map<String, String> d = base();
-        d.put("kw", kw);
-        d.put("pn", String.valueOf(pn));
-        d.put("is_good", "0");
-        d.put("cid", "");
-        d.put("sort_type", "-1");
-        d.put("is_newfrs", "1");
-        d.put("is_newfeed", "1");
-        d.put("rn", "30");
-        d.put("rn_need", "30");
-        d.put("tbs", "");
-        sign(d);
+        d.put("kw", kw); d.put("pn", String.valueOf(pn));
+        d.put("is_good", "0"); d.put("cid", ""); d.put("sort_type", "-1");
+        d.put("is_newfrs", "1"); d.put("is_newfeed", "1");
+        d.put("rn", "30"); d.put("rn_need", "30"); d.put("tbs", "");
+        signPc(d);
         JSONObject j = new JSONObject(request(BASE + "/c/f/frs/page_pc", d, true));
-        int err = j.optInt("error_code", -1);
-        if (err != 0) throw new IOException("error_code=" + err + " " + j.optString("error_msg", ""));
+        checkError(j);
         List<ThreadItem> list = new ArrayList<>();
-        JSONArray feedList = j.optJSONObject("page_data").optJSONArray("feed_list");
+        JSONObject pd = j.optJSONObject("page_data");
+        JSONArray feedList = pd == null ? null : pd.optJSONArray("feed_list");
+        if (feedList == null) return list;
         for (int i = 0; i < feedList.length(); i++) {
             JSONObject feed = feedList.optJSONObject(i).optJSONObject("feed");
             if (feed == null) continue;
@@ -170,23 +191,22 @@ public final class TiebaApi {
         return list;
     }
 
-    /** 帖子详情：楼层列表 */
+    /** 2. 帖子详情楼层 */
     public static List<PostItem> getPosts(String tid, int pn) throws Exception {
         Map<String, String> d = base();
-        d.put("kz", tid);
-        d.put("pn", String.valueOf(pn));
-        d.put("rn", "30");
-        sign(d);
+        d.put("kz", tid); d.put("pn", String.valueOf(pn)); d.put("rn", "30");
+        signPc(d);
         JSONObject j = new JSONObject(request(BASE + "/c/f/pb/page_pc", d, true));
-        int err = j.optInt("error_code", -1);
-        if (err != 0) throw new IOException("error_code=" + err + " " + j.optString("error_msg", ""));
+        checkError(j);
         List<PostItem> list = new ArrayList<>();
         JSONArray posts = j.optJSONArray("post_list");
+        if (posts == null) return list;
         for (int i = 0; i < posts.length(); i++) {
             JSONObject p = posts.optJSONObject(i);
             PostItem it = new PostItem();
             it.floor = p.optString("floor", "");
             it.time = p.optString("time", "");
+            it.pid = p.optString("id", "");
             it.author = p.optString("author_name", "");
             if (it.author.isEmpty()) {
                 String aid = p.optString("author_id", "");
@@ -221,15 +241,12 @@ public final class TiebaApi {
         return list;
     }
 
-    /** 全吧搜索；st=0 帖子, fname 可为空 */
+    /** 3. 全吧搜索 */
     public static List<ThreadItem> search(String word, int pn) throws Exception {
         Map<String, String> d = base();
-        d.put("word", word);
-        d.put("pn", String.valueOf(pn));
-        d.put("rn", "30");
-        d.put("st", "0");
-        d.put("tt", "1");
-        sign(d);
+        d.put("word", word); d.put("pn", String.valueOf(pn));
+        d.put("rn", "30"); d.put("st", "0"); d.put("tt", "1");
+        signPc(d);
         JSONObject j = new JSONObject(request(BASE + "/c/s/searchpost", d, true));
         List<ThreadItem> list = new ArrayList<>();
         JSONArray posts = j.optJSONArray("post_list");
@@ -249,7 +266,7 @@ public final class TiebaApi {
         return list;
     }
 
-    /** 贴吧目录（免签名 H5 接口） */
+    /** 4. 贴吧目录 */
     public static List<ForumDir> getForumDir() throws Exception {
         String text = request(BASE + "/mo/q/common/getAllForumDir", new LinkedHashMap<String, String>(), false);
         JSONObject j = new JSONObject(text);
@@ -258,8 +275,7 @@ public final class TiebaApi {
         if (data == null) return list;
         java.util.Iterator<String> keys = data.keys();
         while (keys.hasNext()) {
-            String key = keys.next();
-            JSONObject g = data.optJSONObject(key);
+            JSONObject g = data.optJSONObject(keys.next());
             if (g == null) continue;
             ForumDir fd = new ForumDir();
             fd.name = g.optString("level_1_name", "");
@@ -270,5 +286,166 @@ public final class TiebaApi {
             list.add(fd);
         }
         return list;
+    }
+
+    /** 5. 关键词联想 */
+    public static List<SuggestItem> getSuggestions(String word) throws Exception {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("query", word); p.put("ie", "UTF-8");
+        JSONObject j = new JSONObject(request(BASE + "/suggestion", p, false));
+        List<SuggestItem> list = new ArrayList<>();
+        JSONObject qm = j.optJSONObject("query_match");
+        JSONArray data = qm == null ? null : qm.optJSONArray("search_data");
+        if (data == null) return list;
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject x = data.optJSONObject(i);
+            SuggestItem it = new SuggestItem();
+            it.name = x.optString("fname", "");
+            it.forumId = x.optString("forum_id", "");
+            it.memberNum = x.optString("member_num", "");
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 6. 热门话题榜 */
+    public static List<TopicItem> getTopicList() throws Exception {
+        Map<String, String> d = base();
+        signPc(d);
+        JSONObject j = new JSONObject(request(BASE + "/c/f/recommend/topicList", d, true));
+        checkError(j);
+        List<TopicItem> list = new ArrayList<>();
+        JSONObject bang = j.optJSONObject("topic_bang");
+        JSONArray data = bang == null ? null : bang.optJSONArray("topic_list");
+        if (data == null) return list;
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject x = data.optJSONObject(i);
+            TopicItem it = new TopicItem();
+            it.id = x.optString("topic_id", "");
+            it.name = x.optString("topic_name", "");
+            it.desc = x.optString("topic_desc", "");
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 7. 用户资料 */
+    public static UserProfile getUserProfile(String uid) throws Exception {
+        Map<String, String> d = appBase();
+        d.put("uid", uid); d.put("need_post_count", "1");
+        signApp(d);
+        JSONObject j = new JSONObject(request(APPBASE + "/c/u/user/profile", d, true));
+        checkError(j);
+        UserProfile u = new UserProfile();
+        JSONObject user = j.optJSONObject("user");
+        if (user != null) {
+            u.name = user.optString("name", "");
+            u.showName = user.optString("show_nickname", "");
+            u.avatar = user.optString("iconurl", "");
+            if (u.avatar.isEmpty()) u.avatar = user.optString("portrait", "");
+            u.gender = "1".equals(user.optString("sex", "")) ? "男" : "女";
+            u.age = user.optString("age", "");
+            u.postNum = user.optString("post_num", "");
+            u.agreeNum = user.optString("total_agree_num", "");
+            u.fans = user.optString("fans_num", "");
+            u.follows = user.optString("follow_num", "");
+            u.intro = user.optString("intro", "");
+        }
+        return u;
+    }
+
+    /** 8. 用户发帖 */
+    public static List<ThreadItem> getUserPosts(String uid, int pn) throws Exception {
+        Map<String, String> d = appBase();
+        d.put("uid", uid); d.put("pn", String.valueOf(pn)); d.put("rn", "20");
+        signApp(d);
+        JSONObject j = new JSONObject(request(APPBASE + "/c/u/feed/userpost", d, true));
+        checkError(j);
+        List<ThreadItem> list = new ArrayList<>();
+        JSONArray posts = j.optJSONArray("post_list");
+        if (posts == null) return list;
+        for (int i = 0; i < posts.length(); i++) {
+            JSONObject p = posts.optJSONObject(i);
+            ThreadItem it = new ThreadItem();
+            it.tid = p.optString("tid", "");
+            it.title = p.optString("title", "");
+            it.summary = p.optString("content", "");
+            it.forum = p.optString("fname", "");
+            it.time = p.optString("time", "");
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 9. 楼中楼 */
+    public static List<PostItem> getFloor(String tid, String pid, int pn) throws Exception {
+        Map<String, String> d = appBase();
+        d.put("kz", tid); d.put("pid", pid);
+        d.put("pn", String.valueOf(pn)); d.put("rn", "20");
+        signApp(d);
+        JSONObject j = new JSONObject(request(APPBASE + "/c/f/pb/floor", d, true));
+        checkError(j);
+        List<PostItem> list = new ArrayList<>();
+        JSONArray subs = j.optJSONArray("subpost_list");
+        if (subs == null) return list;
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject p = subs.optJSONObject(i);
+            PostItem it = new PostItem();
+            it.floor = String.valueOf(i + 1);
+            it.time = p.optString("time", "");
+            it.author = p.optString("author_name", "");
+            StringBuilder sb = new StringBuilder();
+            JSONArray content = p.optJSONArray("content");
+            if (content != null) {
+                for (int k = 0; k < content.length(); k++) {
+                    JSONObject c = content.optJSONObject(k);
+                    if (c != null) sb.append(c.optString("text", "")).append('\n');
+                }
+            }
+            it.content = sb.toString().trim();
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 10. 首页推荐流（解析 HTML 片段） */
+    public static List<ThreadItem> getFeedList(int pn) throws Exception {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("is_new", "1"); p.put("tag_id", "like"); p.put("pn", String.valueOf(pn));
+        String html = request(BASE + "/f/index/feedlist", p, false);
+        List<ThreadItem> list = new ArrayList<>();
+        Pattern li = Pattern.compile("<li[^>]*data-thread-id=\"(\\d+)\"[^>]*>(.*?)</li>", Pattern.DOTALL);
+        Pattern titlePat = Pattern.compile("<a[^>]*class=\"j_th_tit\"[^>]*>(.*?)</a>|<a[^>]*title=\"([^\"]*)\"[^>]*>", Pattern.DOTALL);
+        Pattern authorPat = Pattern.compile("class=\"tb_icon_author\"[^>]*title=\"([^\"]*)\"");
+        Matcher m = li.matcher(html);
+        while (m.find()) {
+            ThreadItem it = new ThreadItem();
+            it.tid = m.group(1);
+            String block = m.group(2);
+            Matcher tm = titlePat.matcher(block);
+            if (tm.find()) {
+                it.title = tm.group(1) != null ? tm.group(1) : tm.group(2);
+                it.title = it.title.replaceAll("<[^>]+>", "").trim();
+            }
+            Matcher am = authorPat.matcher(block);
+            if (am.find()) it.author = am.group(1);
+            it.summary = block.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+            if (it.summary.length() > 120) it.summary = it.summary.substring(0, 120);
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 11. 推荐吧/签到状态信息 */
+    public static JSONObject getForumRecommend() throws Exception {
+        Map<String, String> d = base();
+        signPc(d);
+        return new JSONObject(request(BASE + "/c/f/forum/forumrecommend", d, true));
+    }
+
+    /** 12. 匿名 tbs token */
+    public static String getTbs() throws Exception {
+        String text = request(BASE + "/dc/common/tbs", new LinkedHashMap<String, String>(), false);
+        return new JSONObject(text).optString("tbs", "");
     }
 }

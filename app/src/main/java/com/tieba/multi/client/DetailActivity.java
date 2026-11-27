@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,7 +53,36 @@ public class DetailActivity extends Activity {
                 }
             }
         });
+        listView.setOnItemClickListener((parent, view, pos, id) -> {
+            TiebaApi.PostItem p = adapter.getItem(pos);
+            if (p == null || TextUtils.isEmpty(p.pid)) return;
+            showFloor(p);
+        });
         load();
+    }
+
+    private void showFloor(TiebaApi.PostItem post) {
+        status.setText("楼中楼加载中...");
+        new Thread(() -> {
+            try {
+                List<TiebaApi.PostItem> r = TiebaApi.getFloor(tid, post.pid, 1);
+                handler.post(() -> {
+                    StringBuilder sb = new StringBuilder();
+                    if (r.isEmpty()) sb.append("暂无楼中楼回复");
+                    for (TiebaApi.PostItem x : r) {
+                        sb.append(x.floor).append("楼 ").append(x.author).append("：")
+                          .append(x.content).append("\n\n");
+                    }
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle("#" + post.floor + " 的楼中楼")
+                            .setMessage(sb.toString())
+                            .setPositiveButton("关闭", null).show();
+                    status.setText("已加载 " + adapter.getCount() + " 楼 · 点击楼层看楼中楼");
+                });
+            } catch (Exception e) {
+                handler.post(() -> status.setText("楼中楼失败：" + e.getMessage()));
+            }
+        }).start();
     }
 
     private void load() {
@@ -66,7 +96,8 @@ public class DetailActivity extends Activity {
                     if (page == 1) adapter.clear();
                     adapter.addAll(r);
                     adapter.notifyDataSetChanged();
-                    status.setText(r.isEmpty() ? "暂无楼层" : "已加载 " + adapter.getCount() + " 楼 · 上拉加载更多");
+                    status.setText(r.isEmpty() ? "暂无楼层"
+                            : "已加载 " + adapter.getCount() + " 楼 · 点击楼层看楼中楼");
                     loading = false;
                 });
             } catch (Exception e) {
