@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
@@ -41,6 +42,16 @@ public class DetailActivity extends Activity {
         title.setText(getIntent().getStringExtra("title"));
         adapter = new PostAdapter(this);
         listView.setAdapter(adapter);
+        listView.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(AbsListView view, int state) {}
+            @Override public void onScroll(AbsListView view, int first, int visible, int total) {
+                if (!loading && total > 0 && first + visible >= total - 2
+                        && adapter.getCount() > 0 && !status.getText().toString().startsWith("加载中")) {
+                    page++;
+                    load();
+                }
+            }
+        });
         load();
     }
 
@@ -59,7 +70,8 @@ public class DetailActivity extends Activity {
                     loading = false;
                 });
             } catch (Exception e) {
-                handler.post(() -> { status.setText("加载失败：" + e.getMessage()); loading = false; });
+                final int p = page;
+                handler.post(() -> { status.setText("加载失败：" + e.getMessage()); if (p > 1) page--; loading = false; });
             }
         }).start();
     }

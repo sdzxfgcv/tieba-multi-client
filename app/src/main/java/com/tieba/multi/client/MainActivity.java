@@ -11,6 +11,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private int page = 1;
     private String currentKw = "";
     private boolean searchMode = false;
+    private boolean loading = false;
     private static final SimpleDateFormat DF = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA);
 
     @Override
@@ -69,6 +71,16 @@ public class MainActivity extends Activity {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { btnSearch.performClick(); return true; }
             return false;
         });
+        listView.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(AbsListView view, int state) {}
+            @Override public void onScroll(AbsListView view, int first, int visible, int total) {
+                if (!loading && total > 0 && first + visible >= total - 2
+                        && adapter.getCount() > 0 && !status.getText().toString().startsWith("加载中")) {
+                    page++;
+                    loadThreads();
+                }
+            }
+        });
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             TiebaApi.ThreadItem it = adapter.getItem(pos);
             if (it == null || TextUtils.isEmpty(it.tid)) return;
@@ -82,6 +94,8 @@ public class MainActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     private void loadThreads() {
+        if (loading) return;
+        loading = true;
         status.setText("加载中...");
         new Thread(() -> {
             try {
@@ -91,10 +105,13 @@ public class MainActivity extends Activity {
                     if (page == 1) adapter.clear();
                     adapter.addAll(r);
                     adapter.notifyDataSetChanged();
-                    status.setText(r.isEmpty() ? "无结果，可试试其他吧名/关键词" : "共 " + adapter.getCount() + " 条 · 下拉加载更多");
+                    status.setText(r.isEmpty() && page == 1 ? "无结果，可试试其他吧名/关键词"
+                            : "共 " + adapter.getCount() + " 条 · 上拉加载更多");
+                    loading = false;
                 });
             } catch (Exception e) {
-                handler.post(() -> status.setText("加载失败：" + e.getMessage()));
+                final int p = page;
+                handler.post(() -> { status.setText("加载失败：" + e.getMessage()); if (p > 1) page--; loading = false; });
             }
         }).start();
     }
