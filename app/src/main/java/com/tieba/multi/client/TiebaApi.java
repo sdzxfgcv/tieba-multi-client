@@ -256,7 +256,9 @@ public final class TiebaApi {
         List<ForumDir> list = new ArrayList<>();
         JSONObject data = j.optJSONObject("data");
         if (data == null) return list;
-        for (String key : data.keys()) {
+        java.util.Iterator<String> keys = data.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
             JSONObject g = data.optJSONObject(key);
             if (g == null) continue;
             ForumDir fd = new ForumDir();
