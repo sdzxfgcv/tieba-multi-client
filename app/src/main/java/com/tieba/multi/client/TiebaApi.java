@@ -34,6 +34,7 @@ public final class TiebaApi {
 
     public static class ThreadItem {
         public String tid, title, author, forum, summary, imageUrl, time, replyNum;
+        public String authorUid, authorPortrait;
     }
     public static class PostItem {
         public String floor, author, time, content, pid;
@@ -47,6 +48,13 @@ public final class TiebaApi {
     }
     public static class UserProfile {
         public String name, showName, avatar, gender, age, postNum, agreeNum, fans, follows, intro;
+        public String ip, level, levelScore, vipLevel, formerName, bgPic;
+        public String latestTitle, latestContent;
+        public java.util.List<String> latestImages = new ArrayList<>();
+    }
+    public static class ForumInfo {
+        public String name, id, slogan, firstClass, secondClass;
+        public String memberNum, postNum, threadNum, avatar, managers, goodClasses;
     }
     public static class SuggestItem {
         public String name, forumId, memberNum;
@@ -172,6 +180,8 @@ public final class TiebaApi {
             it.replyNum = bim.optString("post_num", "");
             it.time = bim.optString("create_time", "");
             it.imageUrl = bim.optString("media_thumbnail_url", "");
+            it.authorUid = bim.optString("user_id", "");
+            it.authorPortrait = bim.optString("portrait", "");
             JSONArray comps = feed.optJSONArray("components");
             if (comps != null) {
                 for (int c = 0; c < comps.length(); c++) {
@@ -350,6 +360,34 @@ public final class TiebaApi {
             u.fans = user.optString("fans_num", "");
             u.follows = user.optString("follow_num", "");
             u.intro = user.optString("intro", "");
+            u.ip = user.optString("ip_address", "");
+            JSONObject growth = user.optJSONObject("user_growth");
+            if (growth != null) {
+                u.level = growth.optString("level_id", "");
+                u.levelScore = growth.optString("score", "");
+            }
+            JSONObject vip = user.optJSONObject("vipInfo");
+            if (vip != null) u.vipLevel = vip.optString("v_level", "");
+            JSONObject former = user.optJSONObject("former_name_info");
+            if (former != null) u.formerName = former.optString("former_name", "");
+            u.bgPic = user.optString("bg_pic", "");
+            // 最新动态
+            JSONArray posts = j.optJSONArray("post_list");
+            if (posts != null && posts.length() > 0) {
+                u.latestTitle = posts.optJSONObject(0).optString("title", "");
+            }
+            JSONArray dyn = j.optJSONArray("newest_dynamic_list");
+            if (dyn != null && dyn.length() > 0) {
+                JSONArray rich = dyn.optJSONObject(0).optJSONArray("rich_abstract");
+                if (rich != null) {
+                    for (int i = 0; i < rich.length(); i++) {
+                        JSONObject c = rich.optJSONObject(i);
+                        if (c == null) continue;
+                        if (c.has("src")) u.latestImages.add(c.optString("src", ""));
+                        else u.latestContent += c.optString("text", "");
+                    }
+                }
+            }
         }
         return u;
     }
@@ -439,6 +477,53 @@ public final class TiebaApi {
         Map<String, String> d = base();
         signPc(d);
         return new JSONObject(request(BASE + "/c/f/forum/forumrecommend", d, true));
+    }
+
+    /** 吧信息（复用 frs 接口返回的 forum 字段，无需额外请求） */
+    public static ForumInfo getForumInfo(String kw) throws Exception {
+        Map<String, String> d = base();
+        d.put("kw", kw); d.put("pn", "1");
+        d.put("is_good", "0"); d.put("cid", ""); d.put("sort_type", "-1");
+        d.put("is_newfrs", "1"); d.put("is_newfeed", "1");
+        d.put("rn", "1"); d.put("rn_need", "1"); d.put("tbs", "");
+        signPc(d);
+        JSONObject j = new JSONObject(request(BASE + "/c/f/frs/page_pc", d, true));
+        checkError(j);
+        JSONObject f = j.optJSONObject("forum");
+        if (f == null) throw new IOException("未找到吧信息");
+        ForumInfo fi = new ForumInfo();
+        fi.name = f.optString("name", "");
+        fi.id = f.optString("id", "");
+        fi.slogan = f.optString("slogan", "");
+        fi.firstClass = f.optString("first_class", "");
+        fi.secondClass = f.optString("second_class", "");
+        fi.memberNum = f.optString("member_num", "");
+        fi.postNum = f.optString("post_num", "");
+        fi.threadNum = f.optString("thread_num", "");
+        fi.avatar = f.optString("avatar", "");
+        JSONArray mgr = f.optJSONArray("managers");
+        if (mgr != null) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < mgr.length(); i++) {
+                JSONObject x = mgr.optJSONObject(i);
+                if (x == null) continue;
+                if (sb.length() > 0) sb.append("、");
+                sb.append(x.optString("show_name", x.optString("name", "")));
+            }
+            fi.managers = sb.toString();
+        }
+        JSONArray gc = f.optJSONArray("good_classify");
+        if (gc != null) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < gc.length(); i++) {
+                JSONObject x = gc.optJSONObject(i);
+                if (x == null) continue;
+                if (sb.length() > 0) sb.append(" / ");
+                sb.append(x.optString("class_name", ""));
+            }
+            fi.goodClasses = sb.toString();
+        }
+        return fi;
     }
 
     /** 12. 匿名 tbs token（HTTPS 会 301 跳 HTTP，直接用 HTTP 避免跨协议重定向失败） */

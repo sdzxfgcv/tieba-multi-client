@@ -63,6 +63,14 @@ public class MainActivity extends Activity {
         adapter = new ThreadAdapter(this);
         listView.setAdapter(adapter);
 
+        // 从吧信息页跳转过来时自动加载该吧
+        String initKw = getIntent().getStringExtra("kw");
+        if (initKw != null && !initKw.isEmpty()) {
+            input.setText(initKw);
+            searchMode = false; currentKw = initKw; page = 1;
+            loadThreads();
+        }
+
         btnForum.setOnClickListener(v -> {
             String kw = input.getText().toString().trim();
             if (kw.isEmpty()) { toast("请输入吧名"); return; }
@@ -75,7 +83,7 @@ public class MainActivity extends Activity {
             searchMode = true; currentKw = kw; page = 1;
             loadThreads();
         });
-        btnDir.setOnClickListener(v -> showForumDir());
+        btnDir.setOnClickListener(v -> startActivity(new Intent(this, DirActivity.class)));
         findViewById(R.id.btnMore).setOnClickListener(v -> startActivity(new Intent(this, MoreActivity.class)));
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -197,6 +205,16 @@ public class MainActivity extends Activity {
                     (TextUtils.isEmpty(it.forum) ? "" : "吧:" + it.forum + " · ")
                     + (TextUtils.isEmpty(it.author) ? "" : it.author + " · ")
                     + formatTime(it.time));
+            TextView meta = v.findViewById(R.id.tMeta);
+            meta.setOnClickListener(m -> {
+                if (!TextUtils.isEmpty(it.authorUid)) {
+                    Intent i = new Intent(MainActivity.this, UserActivity.class);
+                    i.putExtra("uid", it.authorUid);
+                    startActivity(i);
+                } else {
+                    toast("该用户无 uid，无法打开主页");
+                }
+            });
             ((TextView) v.findViewById(R.id.tSummary)).setText(it.summary);
             return v;
         }
