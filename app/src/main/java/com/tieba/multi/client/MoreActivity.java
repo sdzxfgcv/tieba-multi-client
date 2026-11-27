@@ -33,7 +33,7 @@ public class MoreActivity extends Activity {
     private ItemAdapter adapter;
 
     private static class Row {
-        String title, meta, summary, tid, url;
+        String title, meta, summary, tid, url, kw;
     }
 
     @Override
@@ -72,33 +72,11 @@ public class MoreActivity extends Activity {
                 for (TiebaApi.SuggestItem s : r) {
                     Row x = new Row();
                     x.title = s.name; x.meta = "fid=" + s.forumId + " · 成员 " + s.memberNum;
+                    x.kw = s.name;
                     rows.add(x);
                 }
                 return rows;
             });
-        });
-        findViewById(R.id.mProfile).setOnClickListener(v -> {
-            toast("用户资料接口在真机多需 BDUSS 登录态，匿名可能失败");
-            final String uid = input.getText().toString().trim();
-            if (uid.isEmpty()) { toast("请输入 uid（数字）"); return; }
-            run("用户资料(需登录)", () -> {
-                TiebaApi.UserProfile u = TiebaApi.getUserProfile(uid);
-                List<Row> rows = new ArrayList<>();
-                Row x = new Row();
-                x.title = u.showName.isEmpty() ? u.name : u.showName;
-                x.meta = u.gender + (u.age.isEmpty() ? "" : " · " + u.age + "岁");
-                x.summary = "发帖 " + u.postNum + " · 获赞 " + u.agreeNum
-                        + " · 粉丝 " + u.fans + " · 关注 " + u.follows
-                        + (u.intro.isEmpty() ? "" : "\n" + u.intro);
-                rows.add(x);
-                return rows;
-            });
-        });
-        findViewById(R.id.mUserPosts).setOnClickListener(v -> {
-            toast("用户发帖接口在真机多需 BDUSS 登录态，匿名可能失败");
-            final String uid = input.getText().toString().trim();
-            if (uid.isEmpty()) { toast("请输入 uid（数字）"); return; }
-            run("用户发帖(需登录)", () -> toRows(TiebaApi.getUserPosts(uid, 1)));
         });
         findViewById(R.id.mForumRec).setOnClickListener(v -> run("推荐吧", () -> {
             JSONObject j = TiebaApi.getForumRecommend();
@@ -113,6 +91,7 @@ public class MoreActivity extends Activity {
                     x.meta = "成员 " + f.optString("member_count", "")
                             + " · 帖子 " + f.optString("thread_count", "");
                     x.summary = f.optString("slogan", "") + " · " + f.optString("recom_reason", "");
+                    x.kw = x.title; // 点击进吧
                     rows.add(x);
                 }
             }
@@ -140,6 +119,10 @@ public class MoreActivity extends Activity {
             if (r == null) return;
             if (!TextUtils.isEmpty(r.url)) {
                 startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url)));
+            } else if (!TextUtils.isEmpty(r.kw)) {
+                Intent i = new Intent(this, ForumActivity.class);
+                i.putExtra("kw", r.kw);
+                startActivity(i);
             } else if (!TextUtils.isEmpty(r.tid)) {
                 Intent i = new Intent(this, DetailActivity.class);
                 i.putExtra("tid", r.tid); i.putExtra("title", r.title);
@@ -190,6 +173,8 @@ public class MoreActivity extends Activity {
             ((TextView) v.findViewById(R.id.tTitle)).setText(r.title);
             TextView meta = v.findViewById(R.id.tMeta);
             meta.setOnClickListener(null);
+            meta.setClickable(false);
+            meta.setTextColor(0xFF888888);
             meta.setText(r.meta);
             ((TextView) v.findViewById(R.id.tSummary)).setText(r.summary);
             return v;

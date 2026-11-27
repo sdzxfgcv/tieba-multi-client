@@ -79,7 +79,10 @@ public class UserActivity extends Activity {
             if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_thread, parent, false);
             Row r = getItem(pos);
             ((TextView) v.findViewById(R.id.tTitle)).setText(r.title);
-            ((TextView) v.findViewById(R.id.tMeta)).setText(r.meta);
+            TextView meta = v.findViewById(R.id.tMeta);
+            meta.setOnClickListener(null);
+            meta.setClickable(false);
+            meta.setText(r.meta);
             ((TextView) v.findViewById(R.id.tSummary)).setText(r.summary);
             return v;
         }

@@ -209,15 +209,19 @@ public class MainActivity extends Activity {
                     + (TextUtils.isEmpty(it.author) ? "" : it.author + " · ")
                     + formatTime(it.time));
             TextView meta = v.findViewById(R.id.tMeta);
-            meta.setOnClickListener(m -> {
-                if (!TextUtils.isEmpty(it.authorUid)) {
+            meta.setTextColor(0xFF2B6CB0);
+            if (!TextUtils.isEmpty(it.authorUid)) {
+                meta.setClickable(true);
+                meta.setFocusable(true);
+                meta.setOnClickListener(m -> {
                     Intent i = new Intent(MainActivity.this, UserActivity.class);
                     i.putExtra("uid", it.authorUid);
                     startActivity(i);
-                } else {
-                    toast("该用户无 uid，无法打开主页");
-                }
-            });
+                });
+            } else {
+                meta.setClickable(false);
+                meta.setOnClickListener(null);
+            }
             ((TextView) v.findViewById(R.id.tSummary)).setText(it.summary);
             return v;
         }

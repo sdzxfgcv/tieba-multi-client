@@ -68,8 +68,15 @@ public class ForumActivity extends Activity {
                 rows.add(r1);
                 Row r2 = new Row();
                 r2.title = "成员 " + info.memberNum + " · 主题 " + info.threadNum + " · 帖子 " + info.postNum;
-                r2.summary = "吧务：" + info.managers;
+                r2.meta = "分类：" + info.firstClass + " / " + info.secondClass;
+                r2.summary = info.slogan;
                 rows.add(r2);
+                if (!info.managers.isEmpty()) {
+                    Row mr = new Row();
+                    mr.title = "吧务团队";
+                    mr.summary = info.managers;
+                    rows.add(mr);
+                }
                 // 分类（可点）
                 for (int i = 0; i < info.classNames.size(); i++) {
                     Row c = new Row();
@@ -93,11 +100,12 @@ public class ForumActivity extends Activity {
         MyAdapter(Context c) { super(c, 0, new ArrayList<>()); }
         @Override public View getView(int pos, View cv, ViewGroup parent) {
             View v = cv;
-            if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_thread, parent, false);
+            if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_forum, parent, false);
             Row r = getItem(pos);
             ((TextView) v.findViewById(R.id.tTitle)).setText(r.title);
             TextView meta = v.findViewById(R.id.tMeta);
             meta.setOnClickListener(null);
+            meta.setClickable(false);
             meta.setText(r.meta);
             ((TextView) v.findViewById(R.id.tSummary)).setText(r.summary);
             return v;
