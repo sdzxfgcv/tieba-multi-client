@@ -210,6 +210,32 @@ public final class TiebaApi {
         return list;
     }
 
+    /** 复用：解析 content 数组，文本+图片，图片 URL 存入 imageUrls */
+    private static String parseContent(JSONArray content, java.util.List<String> imageUrls) {
+        StringBuilder sb = new StringBuilder();
+        if (content == null) return "";
+        for (int k = 0; k < content.length(); k++) {
+            JSONObject c = content.optJSONObject(k);
+            if (c == null) continue;
+            int type = c.optInt("type", 0);
+            String text = c.optString("text", "");
+            if (type == 3) {
+                String img = c.optString("big_cdn_src", "");
+                if (img.isEmpty()) img = c.optString("origin_src", "");
+                if (img.isEmpty()) img = c.optString("cdn_src", "");
+                if (img.isEmpty()) img = c.optString("src", "");
+                imageUrls.add(img);
+                sb.append("[图片").append(imageUrls.size()).append("]");
+            } else if (type == 1) {
+                sb.append(text.isEmpty() ? "链接" : text).append('(').append(c.optString("link", "")).append(')');
+            } else {
+                sb.append(text);
+            }
+            sb.append('\n');
+        }
+        return sb.toString().trim();
+    }
+
     /** 2. 帖子详情楼层 */
     public static List<PostItem> getPosts(String tid, int pn) throws Exception {
         Map<String, String> d = base();
@@ -240,27 +266,7 @@ public final class TiebaApi {
                     }
                 }
             }
-            StringBuilder sb = new StringBuilder();
-            JSONArray content = p.optJSONArray("content");
-            if (content != null) {
-                for (int k = 0; k < content.length(); k++) {
-                    JSONObject c = content.optJSONObject(k);
-                    if (c == null) continue;
-                    int type = c.optInt("type", 0);
-                    String text = c.optString("text", "");
-                    if (type == 3) {
-                        String img = c.optString("big_cdn_src", "");
-                        if (img.isEmpty()) img = c.optString("origin_src", "");
-                        if (img.isEmpty()) img = c.optString("cdn_src", "");
-                        it.imageUrls.add(img);
-                        sb.append("[图片").append(it.imageUrls.size()).append("]");
-                    }
-                    else if (type == 1) sb.append(text).append('(').append(c.optString("link", "")).append(')');
-                    else sb.append(text);
-                    sb.append('\n');
-                }
-            }
-            it.content = sb.toString().trim();
+            it.content = parseContent(content, it.imageUrls);
             list.add(it);
         }
         return list;
@@ -491,15 +497,11 @@ public final class TiebaApi {
             it.floor = String.valueOf(i + 1);
             it.time = p.optString("time", "");
             it.author = p.optString("author_name", "");
-            StringBuilder sb = new StringBuilder();
-            JSONArray content = p.optJSONArray("content");
-            if (content != null) {
-                for (int k = 0; k < content.length(); k++) {
-                    JSONObject c = content.optJSONObject(k);
-                    if (c != null) sb.append(c.optString("text", "")).append('\n');
-                }
+            if (it.author.isEmpty()) {
+                JSONObject au = p.optJSONObject("author");
+                if (au != null) it.author = au.optString("name", au.optString("name_show", ""));
             }
-            it.content = sb.toString().trim();
+            it.content = parseContent(p.optJSONArray("content"), it.imageUrls);
             list.add(it);
         }
         return list;

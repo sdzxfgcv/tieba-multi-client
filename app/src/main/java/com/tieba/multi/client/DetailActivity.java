@@ -13,7 +13,7 @@ import android.view.ViewGroup;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -64,27 +64,10 @@ public class DetailActivity extends Activity {
     }
 
     private void showFloor(TiebaApi.PostItem post) {
-        status.setText("楼中楼加载中...");
-        new Thread(() -> {
-            try {
-                List<TiebaApi.PostItem> r = TiebaApi.getFloor(tid, post.pid, 1);
-                handler.post(() -> {
-                    StringBuilder sb = new StringBuilder();
-                    if (r.isEmpty()) sb.append("暂无楼中楼回复");
-                    for (TiebaApi.PostItem x : r) {
-                        sb.append(x.floor).append("楼 ").append(x.author).append("：")
-                          .append(x.content).append("\n\n");
-                    }
-                    new android.app.AlertDialog.Builder(this)
-                            .setTitle("#" + post.floor + " 的楼中楼")
-                            .setMessage(sb.toString())
-                            .setPositiveButton("关闭", null).show();
-                    status.setText("已加载 " + adapter.getCount() + " 楼 · 点击楼层看楼中楼");
-                });
-            } catch (Exception e) {
-                handler.post(() -> status.setText("楼中楼失败：" + e.getMessage()));
-            }
-        }).start();
+        Intent i = new Intent(this, FloorActivity.class);
+        i.putExtra("tid", tid);
+        i.putExtra("pid", post.pid);
+        startActivity(i);
     }
 
     private void load() {
@@ -119,19 +102,18 @@ public class DetailActivity extends Activity {
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
             ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author) + "  " + formatTime(it.time));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
-            Button imgBtn = v.findViewById(R.id.pImageBtn);
+            ImageView img = v.findViewById(R.id.pImage);
             if (it.imageUrls.isEmpty() || TextUtils.isEmpty(it.imageUrls.get(0))) {
-                imgBtn.setVisibility(View.GONE);
+                img.setVisibility(View.GONE);
             } else {
-                imgBtn.setVisibility(View.VISIBLE);
-                imgBtn.setText("看图(" + it.imageUrls.size() + ")");
-                imgBtn.setOnClickListener(b -> {
+                ImageLoader.display(img, it.imageUrls.get(0));
+                img.setOnClickListener(v2 -> {
                     if (it.imageUrls.size() == 1) {
                         openImage(it.imageUrls.get(0));
                     } else {
                         final CharSequence[] arr = it.imageUrls.toArray(new CharSequence[0]);
                         new android.app.AlertDialog.Builder(DetailActivity.this)
-                                .setTitle("选择图片")
+                                .setTitle("查看大图")
                                 .setItems(arr, (d, which) -> openImage(it.imageUrls.get(which)))
                                 .show();
                     }
