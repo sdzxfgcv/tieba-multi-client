@@ -53,6 +53,14 @@ public final class ImageLoader {
         return url;
     }
 
+    /** 缓存 key：去掉 ?tbpicau= 等每次变化的参数，用 URL 主体，保证离线命中 */
+    private static String cacheKey(String url) {
+        String base = url;
+        int q = base.indexOf('?');
+        if (q > 0) base = base.substring(0, q);
+        return md5(base);
+    }
+
     private static String md5(String s) {
         try {
             byte[] b = MessageDigest.getInstance("MD5").digest(s.getBytes("UTF-8"));
@@ -60,6 +68,34 @@ public final class ImageLoader {
             for (byte x : b) sb.append(String.format("%02x", x & 0xff));
             return sb.toString();
         } catch (Exception e) { return Integer.toHexString(s.hashCode()); }
+    }
+
+    /** 检测网络是否可用 */
+    public static boolean isNetworkAvailable(android.content.Context ctx) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Exception e) { return false; }
+    }
+
+    /**
+     * 同步取已缓存的图片（先内存、再磁盘），不联网。
+     * 用于全屏看图时复用列表已加载过的图片，离线也能看。
+     */
+    public static Bitmap getCachedBitmap(String rawUrl) {
+        String url = displayUrl(rawUrl);
+        if (url.isEmpty()) return null;
+        Bitmap bmp = CACHE.get(url);
+        if (bmp != null) return bmp;
+        String ck = cacheKey(url);
+        File f = cacheDir != null ? new File(cacheDir, ck + ".jpg") : null;
+        if (f != null && f.exists()) {
+            try { return BitmapFactory.decodeFile(f.getAbsolutePath()); }
+            catch (Exception e) { return null; }
+        }
+        return null;
     }
 
     /** 动态绑定多张图片到一个容器（复用：详情页/楼中楼共用） */
@@ -82,9 +118,10 @@ public final class ImageLoader {
             iv.setOnClickListener(v -> {
                 if (onClick != null) onClick.onClick(v);
                 else if (url != null && !url.isEmpty()) {
-                    android.content.Intent intent = new android.content.Intent(v.getContext(), WebActivity.class);
-                    intent.putExtra("url", getBigUrl(url));
-                    intent.putExtra("title", "查看大图 " + (idx + 1));
+                    // 全屏看图：从本地缓存取已加载的图片，完全离线复用
+                    android.content.Intent intent = new android.content.Intent(v.getContext(), ImageViewerActivity.class);
+                    intent.putExtra("url", url);
+                    intent.putExtra("index", idx + 1);
                     v.getContext().startActivity(intent);
                 }
             });
@@ -113,8 +150,8 @@ public final class ImageLoader {
 
         @Override protected Bitmap doInBackground(String... urls) {
             url = urls[0];
-            String key = md5(url);
-            File f = cacheDir != null ? new File(cacheDir, key + ".jpg") : null;
+            String ck = cacheKey(url);
+            File f = cacheDir != null ? new File(cacheDir, ck + ".jpg") : null;
             // 1) 先读磁盘缓存（离线可看）
             if (f != null && f.exists()) {
                 Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());

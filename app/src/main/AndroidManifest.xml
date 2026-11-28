@@ -19,5 +19,6 @@
         <activity android:name=".TopicActivity" android:exported="false" />
         <activity android:name=".FloorActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
+        <activity android:name=".ImageViewerActivity" android:exported="false" />
     </application>
 </manifest>
