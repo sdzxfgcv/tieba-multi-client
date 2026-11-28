@@ -33,7 +33,7 @@ public class MoreActivity extends Activity {
     private ItemAdapter adapter;
 
     private static class Row {
-        String title, meta, summary, tid, url, kw;
+        String title, meta, summary, tid, url, kw, topicId, topicName;
     }
 
     @Override
@@ -54,7 +54,8 @@ public class MoreActivity extends Activity {
                 x.title = t.name;
                 x.meta = "讨论 " + t.discussNum + " · 话题 #" + t.id;
                 x.summary = t.desc;
-                x.url = "https://tieba.baidu.com/hottopic/browse/hottopic?topic_id=" + t.id;
+                x.topicId = t.id;
+                x.topicName = t.name;
                 rows.add(x);
             }
             return rows;
@@ -111,7 +112,12 @@ public class MoreActivity extends Activity {
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             Row r = adapter.getItem(pos);
             if (r == null) return;
-            if (!TextUtils.isEmpty(r.url)) {
+            if (!TextUtils.isEmpty(r.topicId)) {
+                Intent i = new Intent(this, TopicActivity.class);
+                i.putExtra("topicId", r.topicId);
+                i.putExtra("topicName", r.topicName);
+                startActivity(i);
+            } else if (!TextUtils.isEmpty(r.url)) {
                 Intent i = new Intent(this, WebActivity.class);
                 i.putExtra("url", r.url); i.putExtra("title", r.title);
                 startActivity(i);

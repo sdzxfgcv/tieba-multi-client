@@ -16,5 +16,6 @@
         <activity android:name=".ForumActivity" android:exported="false" />
         <activity android:name=".DirActivity" android:exported="false" />
         <activity android:name=".WebActivity" android:exported="false" />
+        <activity android:name=".TopicActivity" android:exported="false" />
     </application>
 </manifest>

@@ -356,6 +356,48 @@ public final class TiebaApi {
         return list;
     }
 
+    /** 6b. 话题下的帖子列表（原生 JSON 接口，免签名；page 从 1 开始） */
+    public static List<ThreadItem> getTopicThreads(String topicId, int page) throws Exception {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("topic_id", topicId);
+        p.put("page", String.valueOf(page));
+        p.put("num", "30");
+        // 注意：不要传 topic_name，否则服务端返回 HTML 页面
+        String text = request(BASE + "/mo/q/hotMessage/thread", p, false);
+        JSONObject j = new JSONObject(text);
+        List<ThreadItem> list = new ArrayList<>();
+        JSONObject data = j.optJSONObject("data");
+        JSONArray threads = data == null ? null : data.optJSONArray("thread_list");
+        if (threads == null) return list;
+        for (int i = 0; i < threads.length(); i++) {
+            JSONObject t = threads.optJSONObject(i);
+            if (t == null) continue;
+            ThreadItem it = new ThreadItem();
+            it.tid = String.valueOf(t.optLong("thread_id", 0));
+            it.title = t.optString("title", "");
+            it.author = t.optString("name_show", "");
+            if (it.author.isEmpty()) it.author = t.optString("user_name", "");
+            it.authorUid = String.valueOf(t.optLong("user_id", 0));
+            it.forum = t.optString("forum_name", "");
+            it.summary = t.optString("abstract", "");
+            it.time = String.valueOf(t.optLong("create_time", 0));
+            it.replyNum = t.optString("freq_num", "0");
+            // 图片
+            JSONArray media = t.optJSONArray("media");
+            if (media != null && media.length() > 0) {
+                JSONObject m = media.optJSONObject(0);
+                if (m != null) {
+                    String img = m.optString("big_pic", "");
+                    if (img.isEmpty()) img = m.optString("small_pic", "");
+                    if (img.isEmpty()) img = m.optString("water_pic", "");
+                    it.imageUrl = img;
+                }
+            }
+            list.add(it);
+        }
+        return list;
+    }
+
     /** 7. 用户资料 */
     public static UserProfile getUserProfile(String uid) throws Exception {
         Map<String, String> d = appBase();
