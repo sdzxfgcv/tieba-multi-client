@@ -571,10 +571,10 @@ public final class TiebaApi {
         return list;
     }
 
-    /** 10. 首页推荐流（解析 HTML 片段） */
-    public static List<ThreadItem> getFeedList(int pn) throws Exception {
+    /** 10. 首页推荐流（offset 分页，每页 10 条；pn/page 无效，实测只有 offset 生效） */
+    public static List<ThreadItem> getFeedList(int offset) throws Exception {
         Map<String, String> p = new LinkedHashMap<>();
-        p.put("is_new", "1"); p.put("tag_id", "like"); p.put("pn", String.valueOf(pn));
+        p.put("is_new", "1"); p.put("tag_id", "like"); p.put("offset", String.valueOf(offset));
         String text = request(BASE + "/f/index/feedlist", p, false);
         // 返回是 JSON：{"no":0,"data":{"html":"<li...>"}}，必须先取出 data.html
         String html;

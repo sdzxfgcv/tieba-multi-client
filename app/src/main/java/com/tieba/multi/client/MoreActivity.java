@@ -24,13 +24,14 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 更多免登录 API 功能：热榜/推荐/联想/用户资料/用户发帖/推荐吧/tbs */
 public class MoreActivity extends Activity {
-    private EditText input;
     private ListView listView;
     private TextView status;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ItemAdapter adapter;
+    private int feedOffset = 0;
+    private boolean feedMode = false;
+    private boolean feedLoading = false;
 
     private static class Row {
         String title, meta, summary, tid, url, kw, topicId, topicName;
@@ -40,13 +41,21 @@ public class MoreActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_more);
-        input = findViewById(R.id.mInput);
         listView = findViewById(R.id.mList);
         status = findViewById(R.id.mStatus);
         adapter = new ItemAdapter(this);
         listView.setAdapter(adapter);
+        listView.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(android.widget.AbsListView v, int s) {}
+            @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
+                if (feedMode && !feedLoading && total > 0 && first + visible >= total - 2) {
+                    feedOffset += 10;
+                    loadFeed(true);
+                }
+            }
+        });
 
-        findViewById(R.id.mTopic).setOnClickListener(v -> run("热榜话题", () -> {
+        findViewById(R.id.mTopic).setOnClickListener(v -> { feedMode = false; run("热榜话题", () -> {
             List<TiebaApi.TopicItem> r = TiebaApi.getTopicList();
             List<Row> rows = new ArrayList<>();
             for (TiebaApi.TopicItem t : r) {
@@ -59,12 +68,12 @@ public class MoreActivity extends Activity {
                 rows.add(x);
             }
             return rows;
-        }));
-        findViewById(R.id.mFeed).setOnClickListener(v -> run("首页推荐", () -> {
-            List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(1);
-            return toRows(r);
-        }));
-        findViewById(R.id.mForumRec).setOnClickListener(v -> run("推荐吧", () -> {
+        }); });
+        findViewById(R.id.mFeed).setOnClickListener(v -> {
+            feedMode = true; feedOffset = 0;
+            loadFeed(false);
+        });
+        findViewById(R.id.mForumRec).setOnClickListener(v -> { feedMode = false; run("推荐吧", () -> {
             JSONObject j = TiebaApi.getForumRecommend();
             List<Row> rows = new ArrayList<>();
             // 真正的推荐吧列表在 recommend_forum_info
@@ -93,7 +102,7 @@ public class MoreActivity extends Activity {
                 Row x = new Row(); x.title = "暂无推荐吧数据"; rows.add(x);
             }
             return rows;
-        }));
+        }); });
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             Row r = adapter.getItem(pos);
             if (r == null) return;
@@ -119,6 +128,26 @@ public class MoreActivity extends Activity {
     }
 
     private interface Task { List<Row> run() throws Exception; }
+
+    private void loadFeed(final boolean append) {
+        if (feedLoading) return;
+        feedLoading = true;
+        if (!append) status.setText("首页推荐 加载中...");
+        final int off = feedOffset;
+        new Thread(() -> {
+            try {
+                final List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(off);
+                handler.post(() -> {
+                    if (!append) adapter.clear();
+                    adapter.addAll(toRows(r)); adapter.notifyDataSetChanged();
+                    status.setText("首页推荐 · 共 " + adapter.getCount() + " 条" + (r.isEmpty() ? " · 已到底" : " · 上拉加载更多"));
+                    feedLoading = false;
+                });
+            } catch (Exception e) {
+                handler.post(() -> { status.setText("首页推荐 失败：" + e.getMessage()); feedLoading = false; });
+            }
+        }).start();
+    }
 
     private void run(String label, Task task) {
         status.setText(label + " 加载中...");
