@@ -105,7 +105,8 @@ public class DetailActivity extends Activity {
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
             ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author)
                     + "  " + formatTime(it.time)
-                    + (it.agreeNum.isEmpty() ? "" : "  👍" + it.agreeNum));
+                    + (it.agreeNum.isEmpty() ? "" : "  👍" + it.agreeNum)
+                    + (TextUtils.isEmpty(it.replyNum) || "0".equals(it.replyNum) ? "" : "  💬" + it.replyNum));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
             android.view.ViewGroup images = v.findViewById(R.id.pImages);
             ImageLoader.bindImages(images, it.imageUrls, null); // 点图看大图（默认行为）

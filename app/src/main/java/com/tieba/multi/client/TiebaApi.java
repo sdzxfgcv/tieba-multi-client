@@ -40,7 +40,7 @@ public final class TiebaApi {
     }
     public static class PostItem {
         public String floor = "", author = "", time = "", content = "", pid = "";
-        public String agreeNum = "";
+        public String agreeNum = "", replyNum = "";
         public java.util.List<String> imageUrls = new ArrayList<>();
     }
     public static class ForumDir {
@@ -315,6 +315,7 @@ public final class TiebaApi {
             it.pid = p.optString("id", "");
             JSONObject agree = p.optJSONObject("agree");
             if (agree != null) it.agreeNum = agree.optString("agree_num", "0");
+            it.replyNum = p.optString("sub_post_number", p.optString("subpost_num", "0"));
             it.author = p.optString("author_name", "");
             if (it.author.isEmpty()) {
                 String aid = p.optString("author_id", "");
@@ -545,13 +546,27 @@ public final class TiebaApi {
     }
 
     /** 9. 楼中楼 */
+    /** 楼中楼评论总数（getFloor 更新） */
+    public static int lastFloorReplyNum = 0;
+
+    /** 楼中楼：必须用 PC 接口！APP 接口(_client_type=2)会把图片降级成纯文本"[图片]"，无法看图 */
     public static List<PostItem> getFloor(String tid, String pid, int pn) throws Exception {
-        Map<String, String> d = appBase();
+        Map<String, String> d = base();  // subapp_type=pc + _client_type=20，与帖子详情同套
         d.put("kz", tid); d.put("pid", pid);
-        d.put("pn", String.valueOf(pn)); d.put("rn", "20");
-        signApp(d);
-        JSONObject j = new JSONObject(request(APPBASE + "/c/f/pb/floor", d, true));
+        d.put("pn", String.valueOf(pn)); d.put("rn", "30");
+        signPc(d);
+        String cacheKey = cacheKey("floor_" + tid + "_" + pid + "_" + pn);
+        String raw;
+        try {
+            raw = request(BASE + "/c/f/pb/floor", d, true);
+            saveCache(cacheKey, raw);
+        } catch (Exception e) {
+            raw = loadCache(cacheKey);
+            if (raw == null) throw e;
+        }
+        JSONObject j = new JSONObject(raw);
         checkError(j);
+        lastFloorReplyNum = j.optInt("subpost_num", 0);
         List<PostItem> list = new ArrayList<>();
         JSONArray subs = j.optJSONArray("subpost_list");
         if (subs == null) return list;

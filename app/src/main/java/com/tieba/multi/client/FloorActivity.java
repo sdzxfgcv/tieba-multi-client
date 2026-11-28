@@ -49,7 +49,8 @@ public class FloorActivity extends Activity {
                 List<TiebaApi.PostItem> r = TiebaApi.getFloor(tid, pid, 1);
                 handler.post(() -> {
                     adapter.clear(); adapter.addAll(r); adapter.notifyDataSetChanged();
-                    title.setText("楼中楼 · " + r.size() + " 条回复");
+                    String total = TiebaApi.lastFloorReplyNum > 0 ? " / 共" + TiebaApi.lastFloorReplyNum + "条" : "";
+                    title.setText("楼中楼 · " + r.size() + " 条回复" + total);
                 });
             } catch (Exception e) {
                 handler.post(() -> title.setText("加载失败：" + e.getMessage()));
