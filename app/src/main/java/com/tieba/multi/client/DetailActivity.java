@@ -130,7 +130,7 @@ public class DetailActivity extends Activity {
                         openImage(it.imageUrls.get(0));
                     } else {
                         final CharSequence[] arr = it.imageUrls.toArray(new CharSequence[0]);
-                        new android.app.AlertDialog.Builder(this)
+                        new android.app.AlertDialog.Builder(DetailActivity.this)
                                 .setTitle("选择图片")
                                 .setItems(arr, (d, which) -> openImage(it.imageUrls.get(which)))
                                 .show();
