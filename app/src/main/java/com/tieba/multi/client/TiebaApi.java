@@ -220,12 +220,24 @@ public final class TiebaApi {
             int type = c.optInt("type", 0);
             String text = c.optString("text", "");
             if (type == 3) {
-                String img = c.optString("big_cdn_src", "");
+                // 显示用小图 cdn_src（压缩），点开看大图用 origin_src/big_cdn_src
+                String img = c.optString("cdn_src", "");
+                if (img.isEmpty()) img = c.optString("small_pic", "");
+                if (img.isEmpty()) img = c.optString("cdn_src_active", "");
+                if (img.isEmpty()) img = c.optString("big_cdn_src", "");
                 if (img.isEmpty()) img = c.optString("origin_src", "");
-                if (img.isEmpty()) img = c.optString("cdn_src", "");
                 if (img.isEmpty()) img = c.optString("src", "");
+                // 大图地址单独存（点开看原图），用 ||| 拼接在 URL 后
+                String big = c.optString("origin_src", "");
+                if (big.isEmpty()) big = c.optString("big_cdn_src", "");
+                if (!big.isEmpty() && !big.equals(img)) img = img + "|||" + big;
                 imageUrls.add(img);
                 sb.append("[图片").append(imageUrls.size()).append("]");
+            } else if (type == 2) {
+                // 表情：c 是中文名（呵呵/笑眼/滑稽），text 是英文代号
+                String emoji = c.optString("c", "");
+                if (emoji.isEmpty()) emoji = c.optString("text", "");
+                sb.append("[").append(emoji).append("]");
             } else if (type == 1) {
                 sb.append(text.isEmpty() ? "链接" : text).append('(').append(c.optString("link", "")).append(')');
             } else {

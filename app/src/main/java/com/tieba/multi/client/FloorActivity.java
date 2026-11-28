@@ -44,7 +44,7 @@ public class FloorActivity extends Activity {
             TiebaApi.PostItem it = adapter.getItem(pos);
             if (it == null || it.imageUrls.isEmpty()) return;
             Intent i = new Intent(this, WebActivity.class);
-            i.putExtra("url", it.imageUrls.get(0));
+            i.putExtra("url", ImageLoader.getBigUrl(it.imageUrls.get(0)));
             i.putExtra("title", "查看大图");
             startActivity(i);
         });

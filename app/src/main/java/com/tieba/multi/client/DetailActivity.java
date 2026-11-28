@@ -125,7 +125,7 @@ public class DetailActivity extends Activity {
 
     private void openImage(String url) {
         Intent i = new Intent(this, WebActivity.class);
-        i.putExtra("url", url);
+        i.putExtra("url", ImageLoader.getBigUrl(url));
         i.putExtra("title", "查看图片");
         startActivity(i);
     }
