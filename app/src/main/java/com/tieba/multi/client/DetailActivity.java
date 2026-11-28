@@ -102,23 +102,8 @@ public class DetailActivity extends Activity {
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
             ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author) + "  " + formatTime(it.time));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
-            ImageView img = v.findViewById(R.id.pImage);
-            if (it.imageUrls.isEmpty() || TextUtils.isEmpty(it.imageUrls.get(0))) {
-                img.setVisibility(View.GONE);
-            } else {
-                ImageLoader.display(img, it.imageUrls.get(0));
-                img.setOnClickListener(v2 -> {
-                    if (it.imageUrls.size() == 1) {
-                        openImage(it.imageUrls.get(0));
-                    } else {
-                        final CharSequence[] arr = it.imageUrls.toArray(new CharSequence[0]);
-                        new android.app.AlertDialog.Builder(DetailActivity.this)
-                                .setTitle("查看大图")
-                                .setItems(arr, (d, which) -> openImage(it.imageUrls.get(which)))
-                                .show();
-                    }
-                });
-            }
+            android.view.ViewGroup images = v.findViewById(R.id.pImages);
+            ImageLoader.bindImages(images, it.imageUrls, null); // 点图看大图（默认行为）
             return v;
         }
     }

@@ -40,14 +40,6 @@ public class FloorActivity extends Activity {
         title.setText("楼中楼 · 加载中");
         adapter = new MyAdapter(this);
         listView.setAdapter(adapter);
-        listView.setOnItemClickListener((p, v, pos, id) -> {
-            TiebaApi.PostItem it = adapter.getItem(pos);
-            if (it == null || it.imageUrls.isEmpty()) return;
-            Intent i = new Intent(this, WebActivity.class);
-            i.putExtra("url", ImageLoader.getBigUrl(it.imageUrls.get(0)));
-            i.putExtra("title", "查看大图");
-            startActivity(i);
-        });
         load();
     }
 
@@ -74,12 +66,8 @@ public class FloorActivity extends Activity {
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
             ((TextView) v.findViewById(R.id.pMeta)).setText(it.author + "  " + formatTime(it.time));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
-            ImageView img = v.findViewById(R.id.pImage);
-            if (it.imageUrls.isEmpty() || TextUtils.isEmpty(it.imageUrls.get(0))) {
-                img.setVisibility(View.GONE);
-            } else {
-                ImageLoader.display(img, it.imageUrls.get(0));
-            }
+            android.view.ViewGroup images = v.findViewById(R.id.pImages);
+            ImageLoader.bindImages(images, it.imageUrls, null);
             return v;
         }
     }

@@ -14,9 +14,7 @@
     <TextView android:id="@+id/pContent" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FF333333"
         android:paddingTop="6dp" android:lineSpacingExtra="2dp" />
-    <ImageView android:id="@+id/pImage" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:adjustViewBounds="true"
-        android:maxHeight="300dp" android:scaleType="fitStart"
-        android:visibility="gone" android:paddingTop="6dp"
-        android:contentDescription="帖子图片" />
+    <LinearLayout android:id="@+id/pImages" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingTop="6dp" />
 </LinearLayout>

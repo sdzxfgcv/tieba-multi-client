@@ -62,6 +62,35 @@ public final class ImageLoader {
         } catch (Exception e) { return Integer.toHexString(s.hashCode()); }
     }
 
+    /** 动态绑定多张图片到一个容器（复用：详情页/楼中楼共用） */
+    public static void bindImages(final android.view.ViewGroup container,
+                                  java.util.List<String> urls,
+                                  final android.view.View.OnClickListener onClick) {
+        container.removeAllViews();
+        if (urls == null) return;
+        for (int i = 0; i < urls.size(); i++) {
+            final String url = urls.get(i);
+            ImageView iv = new ImageView(container.getContext());
+            iv.setAdjustViewBounds(true);
+            iv.setMaxHeight(320);
+            iv.setScaleType(ImageView.ScaleType.FIT_START);
+            iv.setPadding(0, 0, 0, 6);
+            iv.setVisibility(ImageView.VISIBLE);
+            container.addView(iv);
+            display(iv, url);
+            final int idx = i;
+            iv.setOnClickListener(v -> {
+                if (onClick != null) onClick.onClick(v);
+                else if (url != null && !url.isEmpty()) {
+                    android.content.Intent intent = new android.content.Intent(v.getContext(), WebActivity.class);
+                    intent.putExtra("url", getBigUrl(url));
+                    intent.putExtra("title", "查看大图 " + (idx + 1));
+                    v.getContext().startActivity(intent);
+                }
+            });
+        }
+    }
+
     public static void display(ImageView iv, String rawUrl) {
         String url = displayUrl(rawUrl);
         if (url.isEmpty()) { iv.setVisibility(ImageView.GONE); return; }
