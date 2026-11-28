@@ -28,6 +28,8 @@
             android:layout_height="wrap_content" android:text="目录" />
         <Button android:id="@+id/btnMore" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:text="更多" />
+        <Button android:id="@+id/btnHistory" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="历史" />
     </LinearLayout>
 
     <TextView android:id="@+id/status" android:layout_width="match_parent"

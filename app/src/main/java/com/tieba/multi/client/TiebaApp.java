@@ -7,5 +7,6 @@ public class TiebaApp extends Application {
         super.onCreate();
         ImageLoader.init(this);
         TiebaApi.initDataCache(this);
+        HistoryManager.init(this);
     }
 }

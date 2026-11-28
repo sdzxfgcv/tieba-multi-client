@@ -43,6 +43,7 @@ public class DetailActivity extends Activity {
         status = findViewById(R.id.dStatus);
         listView = findViewById(R.id.dList);
         title.setText(getIntent().getStringExtra("title"));
+        HistoryManager.add(tid, getIntent().getStringExtra("title"));
         adapter = new PostAdapter(this);
         listView.setAdapter(adapter);
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -81,8 +82,10 @@ public class DetailActivity extends Activity {
                     if (page == 1) adapter.clear();
                     adapter.addAll(r);
                     adapter.notifyDataSetChanged();
-                    status.setText(r.isEmpty() ? "暂无楼层"
-                            : "已加载 " + adapter.getCount() + " 楼 · 点击楼层看楼中楼");
+                    String stat = "赞 " + TiebaApi.lastThreadAgree + " · 回复 " + TiebaApi.lastThreadReply
+                            + " · 收藏 " + TiebaApi.lastThreadCollect;
+                    status.setText(r.isEmpty() ? "暂无楼层 · " + stat
+                            : stat + " · " + adapter.getCount() + " 楼 · 点楼层看楼中楼");
                     loading = false;
                 });
             } catch (Exception e) {
@@ -100,7 +103,9 @@ public class DetailActivity extends Activity {
             if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_post, parent, false);
             TiebaApi.PostItem it = getItem(pos);
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
-            ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author) + "  " + formatTime(it.time));
+            ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author)
+                    + "  " + formatTime(it.time)
+                    + (it.agreeNum.isEmpty() ? "" : "  👍" + it.agreeNum));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
             android.view.ViewGroup images = v.findViewById(R.id.pImages);
             ImageLoader.bindImages(images, it.imageUrls, null); // 点图看大图（默认行为）

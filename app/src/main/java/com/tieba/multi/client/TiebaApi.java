@@ -40,6 +40,7 @@ public final class TiebaApi {
     }
     public static class PostItem {
         public String floor = "", author = "", time = "", content = "", pid = "";
+        public String agreeNum = "";
         public java.util.List<String> imageUrls = new ArrayList<>();
     }
     public static class ForumDir {
@@ -250,6 +251,7 @@ public final class TiebaApi {
         return sb.toString().trim();
     }
 
+    public static String lastThreadAgree = "", lastThreadReply = "", lastThreadCollect = "";
     private static File dataCacheDir;
     public static void initDataCache(android.content.Context ctx) {
         dataCacheDir = new File(ctx.getCacheDir(), "tieba_data");
@@ -295,6 +297,12 @@ public final class TiebaApi {
             if (raw == null) throw e;
         }
         JSONObject j = new JSONObject(raw);
+        JSONObject thread = j.optJSONObject("thread");
+        if (thread != null) {
+            lastThreadAgree = thread.optString("agree_num", "0");
+            lastThreadReply = thread.optString("reply_num", "0");
+            lastThreadCollect = thread.optString("collect_num", "0");
+        }
         checkError(j);
         List<PostItem> list = new ArrayList<>();
         JSONArray posts = j.optJSONArray("post_list");
@@ -305,6 +313,8 @@ public final class TiebaApi {
             it.floor = p.optString("floor", "");
             it.time = p.optString("time", "");
             it.pid = p.optString("id", "");
+            JSONObject agree = p.optJSONObject("agree");
+            if (agree != null) it.agreeNum = agree.optString("agree_num", "0");
             it.author = p.optString("author_name", "");
             if (it.author.isEmpty()) {
                 String aid = p.optString("author_id", "");

@@ -64,21 +64,6 @@ public class MoreActivity extends Activity {
             List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(1);
             return toRows(r);
         }));
-        findViewById(R.id.mSuggest).setOnClickListener(v -> {
-            final String q = input.getText().toString().trim();
-            if (q.isEmpty()) { toast("请输入关键词"); return; }
-            run("关键词联想", () -> {
-                List<TiebaApi.SuggestItem> r = TiebaApi.getSuggestions(q);
-                List<Row> rows = new ArrayList<>();
-                for (TiebaApi.SuggestItem s : r) {
-                    Row x = new Row();
-                    x.title = s.name; x.meta = "fid=" + s.forumId + " · 成员 " + s.memberNum;
-                    x.kw = s.name;
-                    rows.add(x);
-                }
-                return rows;
-            });
-        });
         findViewById(R.id.mForumRec).setOnClickListener(v -> run("推荐吧", () -> {
             JSONObject j = TiebaApi.getForumRecommend();
             List<Row> rows = new ArrayList<>();
