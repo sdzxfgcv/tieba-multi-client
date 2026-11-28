@@ -6,6 +6,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -248,12 +250,51 @@ public final class TiebaApi {
         return sb.toString().trim();
     }
 
-    /** 2. 帖子详情楼层 */
+    private static File dataCacheDir;
+    public static void initDataCache(android.content.Context ctx) {
+        dataCacheDir = new File(ctx.getCacheDir(), "tieba_data");
+        if (!dataCacheDir.exists()) dataCacheDir.mkdirs();
+    }
+    private static String cacheKey(String tag) {
+        try {
+            byte[] b = MessageDigest.getInstance("MD5").digest(tag.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte x : b) sb.append(String.format("%02x", x & 0xff));
+            return sb.toString();
+        } catch (Exception e) { return Integer.toHexString(tag.hashCode()); }
+    }
+    private static void saveCache(String key, String json) {
+        if (dataCacheDir == null) return;
+        try {
+            FileOutputStream os = new FileOutputStream(new File(dataCacheDir, key + ".json"));
+            os.write(json.getBytes(StandardCharsets.UTF_8)); os.close();
+        } catch (Exception ignore) {}
+    }
+    private static String loadCache(String key) {
+        if (dataCacheDir == null) return null;
+        try {
+            File f = new File(dataCacheDir, key + ".json");
+            if (!f.exists()) return null;
+            byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+            return new String(b, StandardCharsets.UTF_8);
+        } catch (Exception e) { return null; }
+    }
+
+    /** 2. 帖子详情楼层（网络失败时读缓存，支持离线查看） */
     public static List<PostItem> getPosts(String tid, int pn) throws Exception {
         Map<String, String> d = base();
         d.put("kz", tid); d.put("pn", String.valueOf(pn)); d.put("rn", "30");
         signPc(d);
-        JSONObject j = new JSONObject(request(BASE + "/c/f/pb/page_pc", d, true));
+        String cacheKey = cacheKey("posts_" + tid + "_" + pn);
+        String raw;
+        try {
+            raw = request(BASE + "/c/f/pb/page_pc", d, true);
+            saveCache(cacheKey, raw);  // 成功写缓存
+        } catch (Exception e) {
+            raw = loadCache(cacheKey); // 失败读缓存（离线可看）
+            if (raw == null) throw e;
+        }
+        JSONObject j = new JSONObject(raw);
         checkError(j);
         List<PostItem> list = new ArrayList<>();
         JSONArray posts = j.optJSONArray("post_list");
