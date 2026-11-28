@@ -108,17 +108,13 @@ public class MoreActivity extends Activity {
             }
             return rows;
         }));
-        findViewById(R.id.mTbs).setOnClickListener(v -> run("匿名 tbs", () -> {
-            List<Row> rows = new ArrayList<>();
-            Row x = new Row(); x.title = TiebaApi.getTbs(); x.meta = "匿名 tbs token"; rows.add(x);
-            return rows;
-        }));
-
         listView.setOnItemClickListener((parent, view, pos, id) -> {
             Row r = adapter.getItem(pos);
             if (r == null) return;
             if (!TextUtils.isEmpty(r.url)) {
-                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url)));
+                Intent i = new Intent(this, WebActivity.class);
+                i.putExtra("url", r.url); i.putExtra("title", r.title);
+                startActivity(i);
             } else if (!TextUtils.isEmpty(r.kw)) {
                 Intent i = new Intent(this, ForumActivity.class);
                 i.putExtra("kw", r.kw);

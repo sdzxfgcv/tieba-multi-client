@@ -2,6 +2,7 @@ package com.tieba.multi.client;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -117,8 +119,33 @@ public class DetailActivity extends Activity {
             ((TextView) v.findViewById(R.id.pFloor)).setText("#" + it.floor);
             ((TextView) v.findViewById(R.id.pMeta)).setText((it.author == null ? "" : it.author) + "  " + formatTime(it.time));
             ((TextView) v.findViewById(R.id.pContent)).setText(it.content);
+            Button imgBtn = v.findViewById(R.id.pImageBtn);
+            if (it.imageUrls.isEmpty() || TextUtils.isEmpty(it.imageUrls.get(0))) {
+                imgBtn.setVisibility(View.GONE);
+            } else {
+                imgBtn.setVisibility(View.VISIBLE);
+                imgBtn.setText("看图(" + it.imageUrls.size() + ")");
+                imgBtn.setOnClickListener(b -> {
+                    if (it.imageUrls.size() == 1) {
+                        openImage(it.imageUrls.get(0));
+                    } else {
+                        final CharSequence[] arr = it.imageUrls.toArray(new CharSequence[0]);
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("选择图片")
+                                .setItems(arr, (d, which) -> openImage(it.imageUrls.get(which)))
+                                .show();
+                    }
+                });
+            }
             return v;
         }
+    }
+
+    private void openImage(String url) {
+        Intent i = new Intent(this, WebActivity.class);
+        i.putExtra("url", url);
+        i.putExtra("title", "查看图片");
+        startActivity(i);
     }
 
     private static String formatTime(String ts) {

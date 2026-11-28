@@ -26,10 +26,8 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:paddingTop="2dp">
-        <Button android:id="@+id/mForumRec" android:layout_width="0dp" android:layout_weight="1"
+        <Button android:id="@+id/mForumRec" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="推荐吧" android:textSize="12sp" />
-        <Button android:id="@+id/mTbs" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:text="匿名tbs" android:textSize="12sp" />
     </LinearLayout>
 
     <TextView android:id="@+id/mStatus" android:layout_width="match_parent"

@@ -38,6 +38,7 @@ public final class TiebaApi {
     }
     public static class PostItem {
         public String floor = "", author = "", time = "", content = "", pid = "";
+        public java.util.List<String> imageUrls = new ArrayList<>();
     }
     public static class ForumDir {
         public String name = "";
@@ -247,7 +248,13 @@ public final class TiebaApi {
                     if (c == null) continue;
                     int type = c.optInt("type", 0);
                     String text = c.optString("text", "");
-                    if (type == 3) sb.append("[图片]").append(c.optString("origin_pic_url", text));
+                    if (type == 3) {
+                        String img = c.optString("big_cdn_src", "");
+                        if (img.isEmpty()) img = c.optString("origin_src", "");
+                        if (img.isEmpty()) img = c.optString("cdn_src", "");
+                        it.imageUrls.add(img);
+                        sb.append("[图片").append(it.imageUrls.size()).append("]");
+                    }
                     else if (type == 1) sb.append(text).append('(').append(c.optString("link", "")).append(')');
                     else sb.append(text);
                     sb.append('\n');
