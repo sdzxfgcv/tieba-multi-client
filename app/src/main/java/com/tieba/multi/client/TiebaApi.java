@@ -266,6 +266,7 @@ public final class TiebaApi {
                     }
                 }
             }
+            JSONArray content = p.optJSONArray("content");
             it.content = parseContent(content, it.imageUrls);
             list.add(it);
         }
