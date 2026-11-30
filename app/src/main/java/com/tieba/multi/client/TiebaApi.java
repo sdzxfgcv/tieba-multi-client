@@ -111,6 +111,8 @@ public final class TiebaApi {
             conn.setConnectTimeout(20000);
             conn.setReadTimeout(25000);
             conn.setInstanceFollowRedirects(true);
+            conn.setUseCaches(false);  // 禁用 HTTP 缓存，保证推荐流每次请求都拿到新内容
+            conn.setRequestProperty("Cache-Control", "no-cache");
             conn.setRequestProperty("User-Agent", UA);
             conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
             conn.setRequestProperty("Referer", "https://tieba.baidu.com/");
@@ -590,6 +592,8 @@ public final class TiebaApi {
     public static List<ThreadItem> getFeedList(int offset) throws Exception {
         Map<String, String> p = new LinkedHashMap<>();
         p.put("is_new", "1"); p.put("tag_id", "like"); p.put("offset", String.valueOf(offset));
+        // 加时间戳绕开服务端/CDN 缓存，模拟平台"每次进都刷新"
+        p.put("_", String.valueOf(System.currentTimeMillis()));
         String text = request(BASE + "/f/index/feedlist", p, false);
         // 返回是 JSON：{"no":0,"data":{"html":"<li...>"}}，必须先取出 data.html
         String html;

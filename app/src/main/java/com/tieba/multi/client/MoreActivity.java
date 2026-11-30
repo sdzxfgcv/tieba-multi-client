@@ -140,7 +140,7 @@ public class MoreActivity extends Activity {
                 handler.post(() -> {
                     if (!append) adapter.clear();
                     adapter.addAll(toRows(r)); adapter.notifyDataSetChanged();
-                    status.setText("首页推荐 · 共 " + adapter.getCount() + " 条" + (r.isEmpty() ? " · 已到底" : " · 上拉加载更多"));
+                    status.setText("首页推荐 · 共 " + adapter.getCount() + " 条 · 再点【首页推荐】换一批 · 上拉加载更多");
                     feedLoading = false;
                 });
             } catch (Exception e) {
