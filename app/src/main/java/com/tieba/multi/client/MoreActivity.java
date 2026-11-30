@@ -32,6 +32,9 @@ public class MoreActivity extends Activity {
     private int feedOffset = 0;
     private boolean feedMode = false;
     private boolean feedLoading = false;
+    // 首页推荐去重：服务端 offset 是随机池，不同页会重复，记录已加载的 tid
+    private final java.util.HashSet<String> feedSeenTids = new java.util.HashSet<>();
+    private int feedEmptyTries = 0;
 
     private static class Row {
         String title, meta, summary, tid, url, kw, topicId, topicName;
@@ -49,8 +52,8 @@ public class MoreActivity extends Activity {
             @Override public void onScrollStateChanged(android.widget.AbsListView v, int s) {}
             @Override public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
                 if (feedMode && !feedLoading && total > 0 && first + visible >= total - 2) {
-                    feedOffset += 10;
-                    loadFeed(true);
+                    feedEmptyTries = 0;
+                    loadFeed(true);  // offset 推进交给 loadFeed 内部去重循环
                 }
             }
         });
@@ -70,7 +73,8 @@ public class MoreActivity extends Activity {
             return rows;
         }); });
         findViewById(R.id.mFeed).setOnClickListener(v -> {
-            feedMode = true; feedOffset = 0;
+            feedMode = true; feedOffset = 0; feedEmptyTries = 0;
+            feedSeenTids.clear();  // 换一批：允许之前看过的再次出现
             loadFeed(false);
         });
         findViewById(R.id.mForumRec).setOnClickListener(v -> { feedMode = false; run("推荐吧", () -> {
@@ -133,13 +137,28 @@ public class MoreActivity extends Activity {
         if (feedLoading) return;
         feedLoading = true;
         if (!append) status.setText("首页推荐 加载中...");
-        final int off = feedOffset;
         new Thread(() -> {
             try {
-                final List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(off);
+                // 服务端是随机池，可能整页都是看过的，最多往后翻 8 次找新内容
+                final List<TiebaApi.ThreadItem> fresh = new ArrayList<>();
+                int tries = 0;
+                int off = feedOffset;  // feedOffset 始终指向下一次该请求的 offset
+                int want = append ? 3 : 10;  // 换一批尽量满 10 条，加载更多收集到 3 条即可
+                while (tries < 8 && fresh.size() < want) {
+                    List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(off);
+                    if (r.isEmpty()) break;
+                    for (TiebaApi.ThreadItem t : r) {
+                        if (feedSeenTids.add(t.tid)) fresh.add(t);
+                    }
+                    off += 10; tries++;
+                }
+                final int nextOffset = off;
                 handler.post(() -> {
                     if (!append) adapter.clear();
-                    adapter.addAll(toRows(r)); adapter.notifyDataSetChanged();
+                    adapter.addAll(toRows(fresh));
+                    // 只追加去重后的新内容
+                    adapter.notifyDataSetChanged();
+                    feedOffset = nextOffset;
                     status.setText("首页推荐 · 共 " + adapter.getCount() + " 条 · 再点【首页推荐】换一批 · 上拉加载更多");
                     feedLoading = false;
                 });
