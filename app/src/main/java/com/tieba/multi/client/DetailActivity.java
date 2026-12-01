@@ -32,6 +32,7 @@ public class DetailActivity extends Activity {
     private String tid;
     private int page = 1;
     private boolean loading = false;
+    private boolean noMore = false;  // 离线/到底后停止自动翻页
     private static final SimpleDateFormat DF = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA);
 
     @Override
@@ -49,7 +50,7 @@ public class DetailActivity extends Activity {
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView view, int state) {}
             @Override public void onScroll(AbsListView view, int first, int visible, int total) {
-                if (!loading && total > 0 && first + visible >= total - 2
+                if (!loading && !noMore && total > 0 && first + visible >= total - 2
                         && adapter.getCount() > 0 && !status.getText().toString().startsWith("加载中")) {
                     page++;
                     load();
@@ -84,13 +85,27 @@ public class DetailActivity extends Activity {
                     adapter.notifyDataSetChanged();
                     String stat = "赞 " + TiebaApi.lastThreadAgree + " · 回复 " + TiebaApi.lastThreadReply
                             + " · 收藏 " + TiebaApi.lastThreadCollect;
+                    if (r.isEmpty()) noMore = true;  // 没有更多楼层，停止自动翻页
                     status.setText(r.isEmpty() ? "暂无楼层 · " + stat
                             : stat + " · " + adapter.getCount() + " 楼 · 点楼层看楼中楼");
                     loading = false;
                 });
             } catch (Exception e) {
                 final int p = page;
-                handler.post(() -> { status.setText("加载失败：" + e.getMessage()); if (p > 1) page--; loading = false; });
+                handler.post(() -> {
+                    // 已有内容时加载下一页失败（如离线），静默处理，不清空已显示的帖子
+                    if (adapter.getCount() > 0) {
+                        if (p > 1) page--;
+                        noMore = true;  // 离线加载下一页失败，停止继续翻页
+                        status.setText("已加载 " + adapter.getCount() + " 楼 · 离线仅看已缓存内容");
+                    } else {
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        status.setText(msg.contains("resolve host") || msg.contains("Unable to")
+                                ? "当前无网络，且该帖未缓存，请联网后再看"
+                                : "加载失败：" + msg);
+                    }
+                    loading = false;
+                });
             }
         }).start();
     }
