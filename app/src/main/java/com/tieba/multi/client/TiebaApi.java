@@ -331,6 +331,32 @@ public final class TiebaApi {
         }
         checkError(j);
         List<PostItem> list = new ArrayList<>();
+        // 主楼：post_list 从 3 楼开始，1楼楼主正文在 first_floor，必须单独解析并放到第一位
+        JSONObject first = j.optJSONObject("first_floor");
+        if (first != null) {
+            PostItem main = new PostItem();
+            main.floor = "1";
+            main.time = first.optString("time", "");
+            main.pid = first.optString("id", "");
+            JSONObject agree = first.optJSONObject("agree");
+            if (agree != null) main.agreeNum = agree.optString("agree_num", "0");
+            main.replyNum = first.optString("sub_post_number", "0");
+            main.author = first.optString("author_name", "");
+            if (main.author.isEmpty()) {
+                String aid = first.optString("author_id", "");
+                JSONArray users = j.optJSONArray("user_list");
+                if (users != null) {
+                    for (int u = 0; u < users.length(); u++) {
+                        JSONObject user = users.optJSONObject(u);
+                        if (user != null && aid.equals(user.optString("id", ""))) {
+                            main.author = user.optString("name", ""); break;
+                        }
+                    }
+                }
+            }
+            main.content = parseContent(first.optJSONArray("content"), main.imageUrls);
+            list.add(main);
+        }
         JSONArray posts = j.optJSONArray("post_list");
         if (posts == null) return list;
         for (int i = 0; i < posts.length(); i++) {
