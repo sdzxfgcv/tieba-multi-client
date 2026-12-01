@@ -30,6 +30,7 @@ public class MoreActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ItemAdapter adapter;
     private int feedOffset = 0;
+    private int feedPage = 1;  // App 原生推荐接口页码
     private boolean feedMode = false;
     private boolean feedLoading = false;
     // 首页推荐去重：服务端 offset 是随机池，不同页会重复，记录已加载的 tid
@@ -73,7 +74,7 @@ public class MoreActivity extends Activity {
             return rows;
         }); });
         findViewById(R.id.mFeed).setOnClickListener(v -> {
-            feedMode = true; feedOffset = 0; feedEmptyTries = 0;
+            feedMode = true; feedOffset = 0; feedPage = 1; feedEmptyTries = 0;
             feedSeenTids.clear();  // 换一批：允许之前看过的再次出现
             loadFeed(false);
         });
@@ -139,26 +140,31 @@ public class MoreActivity extends Activity {
         if (!append) status.setText("首页推荐 加载中...");
         new Thread(() -> {
             try {
-                // 服务端是随机池，可能整页都是看过的，最多往后翻 8 次找新内容
+                // 优先 App 原生推荐接口（FluxTie 同款，免登录+cuid），服务端随机池，客户端去重
                 final List<TiebaApi.ThreadItem> fresh = new ArrayList<>();
-                int tries = 0;
-                int off = feedOffset;  // feedOffset 始终指向下一次该请求的 offset
-                int want = append ? 3 : 10;  // 换一批尽量满 10 条，加载更多收集到 3 条即可
-                while (tries < 8 && fresh.size() < want) {
-                    List<TiebaApi.ThreadItem> r = TiebaApi.getFeedList(off);
+                int want = append ? 3 : 10;
+                int loadType = append ? 2 : 1;
+                int pg = feedPage;
+                // 服务端每次随机，多请求几次收集够新内容
+                for (int tries = 0; tries < 8 && fresh.size() < want; tries++) {
+                    List<TiebaApi.ThreadItem> r;
+                    try {
+                        r = TiebaApi.getRecommendFeed(loadType, pg);
+                    } catch (Exception appErr) {
+                        r = TiebaApi.getFeedList(feedOffset + tries * 10);  // 回退 Web 接口
+                    }
                     if (r.isEmpty()) break;
                     for (TiebaApi.ThreadItem t : r) {
                         if (feedSeenTids.add(t.tid)) fresh.add(t);
                     }
-                    off += 10; tries++;
+                    if (append) pg++;
                 }
-                final int nextOffset = off;
+                final int nextPage = pg;
                 handler.post(() -> {
                     if (!append) adapter.clear();
                     adapter.addAll(toRows(fresh));
-                    // 只追加去重后的新内容
                     adapter.notifyDataSetChanged();
-                    feedOffset = nextOffset;
+                    feedPage = nextPage;
                     status.setText("首页推荐 · 共 " + adapter.getCount() + " 条 · 再点【首页推荐】换一批 · 上拉加载更多");
                     feedLoading = false;
                 });

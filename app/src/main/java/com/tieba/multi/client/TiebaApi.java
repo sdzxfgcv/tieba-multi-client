@@ -588,7 +588,70 @@ public final class TiebaApi {
         return list;
     }
 
-    /** 10. 首页推荐流（offset 分页，每页 10 条；pn/page 无效，实测只有 offset 生效） */
+    /**
+     * 首页推荐（App 原生接口，FluxTie/TiebaLite 同款）：免登录，靠固定 cuid 设备标识拿到推荐。
+     * 实测：只需带一个固定的 cuid 参数（App salt 签名），匿名即可返回 11~13 条 thread_list，
+     * 且相同参数连续请求返回不同内容（服务端随机池）。Web feedlist 作为回退。
+     * @param loadType 1=刷新  2=加载更多
+     */
+    public static List<ThreadItem> getRecommendFeed(int loadType, int pn) throws Exception {
+        Map<String, String> d = new LinkedHashMap<>();
+        d.put("_client_type", "2");
+        d.put("_client_version", "8.0.8.0");
+        d.put("load_type", String.valueOf(loadType));
+        d.put("pn", String.valueOf(pn));
+        d.put("q_type", "1");
+        d.put("page_thread_count", "15");
+        d.put("tag_code", "0");
+        d.put("need_tags", "0");
+        d.put("request_time", String.valueOf(System.currentTimeMillis()));
+        d.put("cuid", getCuid());   // 关键：固定设备标识，匿名个性化的必要条件
+        signApp(d);  // APP_SALT=tiebaclient!!!，MD5 大写
+        String raw = request("https://c.tieba.baidu.com/c/f/excellent/personalized", d, true);
+        JSONObject j = new JSONObject(raw);
+        checkError(j);
+        List<ThreadItem> list = new ArrayList<>();
+        JSONArray threads = j.optJSONArray("thread_list");
+        if (threads == null) return list;
+        for (int i = 0; i < threads.length(); i++) {
+            JSONObject t = threads.optJSONObject(i);
+            if (t == null) continue;
+            ThreadItem it = new ThreadItem();
+            it.tid = t.optString("id", t.optString("tid", ""));
+            it.title = t.optString("title", "");
+            it.forum = t.optString("fname", "");
+            it.author = t.optString("author_name", "");
+            it.replyNum = t.optString("reply_num", "");
+            it.time = t.optString("last_time_int", t.optString("create_time", ""));
+            // 摘要：abstract / first_post_content 都是 content 数组，复用 parseContent 拿文本+首图
+            StringBuilder sum = new StringBuilder();
+            List<String> imgs = new ArrayList<>();
+            JSONArray[] contents = { t.optJSONArray("abstract"), t.optJSONArray("first_post_content") };
+            for (JSONArray content : contents) {
+                String txt = parseContent(content, imgs);
+                if (!txt.isEmpty() && sum.length() == 0) sum.append(txt);
+            }
+            it.summary = sum.toString().replace("\n", " ").trim();
+            if (it.summary.length() > 100) it.summary = it.summary.substring(0, 100);
+            if (!imgs.isEmpty()) it.imageUrl = imgs.get(0);
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** 固定的匿名设备标识：SharedPreferences 持久化，重启不变，让服务端形成弱画像 */
+    private static String cuid = "";
+    public static void initCuid(android.content.Context ctx) {
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("tieba_device", 0);
+        cuid = sp.getString("cuid", "");
+        if (cuid.isEmpty()) {
+            cuid = "wappc_" + java.util.UUID.randomUUID().toString().replace("-", "");
+            sp.edit().putString("cuid", cuid).apply();
+        }
+    }
+    public static String getCuid() { return cuid.isEmpty() ? "wappc_anonymous" : cuid; }
+
+    /** 10. 首页推荐流（Web 兜底：offset 分页，实测只有 offset 生效） */
     public static List<ThreadItem> getFeedList(int offset) throws Exception {
         Map<String, String> p = new LinkedHashMap<>();
         p.put("is_new", "1"); p.put("tag_id", "like"); p.put("offset", String.valueOf(offset));
