@@ -39,6 +39,7 @@ public class MoreActivity extends Activity {
 
     private static class Row {
         String title, meta, summary, tid, url, kw, topicId, topicName;
+        java.util.List<String> imageUrls = new java.util.ArrayList<>();
     }
 
     @Override
@@ -198,6 +199,7 @@ public class MoreActivity extends Activity {
                     + (t.author.isEmpty() ? "" : t.author + " · ")
                     + (t.replyNum.isEmpty() ? "" : t.replyNum + "回复");
             x.summary = t.summary;
+            x.imageUrls.addAll(t.imageUrls);
             rows.add(x);
         }
         return rows;
@@ -218,6 +220,8 @@ public class MoreActivity extends Activity {
             meta.setTextColor(0xFF888888);
             meta.setText(r.meta);
             ((TextView) v.findViewById(R.id.tSummary)).setText(r.summary);
+            android.view.ViewGroup images = v.findViewById(R.id.tImages);
+            ImageLoader.bindImages(images, r.imageUrls, null);  // 自动加载+点开看缓存大图
             return v;
         }
     }

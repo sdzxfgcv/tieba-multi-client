@@ -37,6 +37,7 @@ public final class TiebaApi {
     public static class ThreadItem {
         public String tid = "", title = "", author = "", forum = "", summary = "", imageUrl = "", time = "", replyNum = "";
         public String authorUid = "", authorPortrait = "";
+        public java.util.List<String> imageUrls = new ArrayList<>();
     }
     public static class PostItem {
         public String floor = "", author = "", time = "", content = "", pid = "";
@@ -633,6 +634,7 @@ public final class TiebaApi {
             }
             it.summary = sum.toString().replace("\n", " ").trim();
             if (it.summary.length() > 100) it.summary = it.summary.substring(0, 100);
+            it.imageUrls.addAll(imgs);
             if (!imgs.isEmpty()) it.imageUrl = imgs.get(0);
             list.add(it);
         }
