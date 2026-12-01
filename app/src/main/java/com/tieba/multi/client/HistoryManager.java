@@ -20,7 +20,8 @@ public final class HistoryManager {
     }
 
     public static class Item {
-        public String tid = "", title = "";
+        public String tid = "", title = "", summary = "";
+        public java.util.List<String> imageUrls = new java.util.ArrayList<>();
     }
 
     public static void add(String tid, String title) {
@@ -55,6 +56,10 @@ public final class HistoryManager {
                 Item it = new Item();
                 it.tid = o.optString("tid", "");
                 it.title = o.optString("title", "");
+                // 从已缓存的帖子数据读缩略图+摘要（离线可看）
+                String[] preview = TiebaApi.getCachedPostPreview(it.tid);
+                if (preview[0] != null && !preview[0].isEmpty()) it.imageUrls.add(preview[0]);
+                it.summary = preview[1] == null ? "" : preview[1];
                 list.add(it);
             }
         } catch (Exception ignore) {}

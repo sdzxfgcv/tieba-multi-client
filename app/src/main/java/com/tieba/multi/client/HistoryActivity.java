@@ -40,10 +40,16 @@ public class HistoryActivity extends Activity {
         MyAdapter(Context c) { super(c, 0, new ArrayList<>()); }
         @Override public View getView(int pos, View cv, ViewGroup parent) {
             View v = cv;
-            if (v == null) v = LayoutInflater.from(getContext()).inflate(android.R.layout.simple_list_item_2, parent, false);
+            if (v == null) v = LayoutInflater.from(getContext()).inflate(R.layout.item_thread, parent, false);
             HistoryManager.Item it = getItem(pos);
-            ((TextView) v.findViewById(android.R.id.text1)).setText(it.title);
-            ((TextView) v.findViewById(android.R.id.text2)).setText("tid=" + it.tid);
+            ((TextView) v.findViewById(R.id.tTitle)).setText(it.title);
+            TextView meta = v.findViewById(R.id.tMeta);
+            meta.setClickable(false);
+            meta.setTextColor(0xFF888888);
+            meta.setText("浏览历史 · tid=" + it.tid);
+            ((TextView) v.findViewById(R.id.tSummary)).setText(it.summary);
+            android.view.ViewGroup images = v.findViewById(R.id.tImages);
+            ImageLoader.bindImages(images, it.imageUrls, null);  // 缓存缩略图，点开看大图
             return v;
         }
     }

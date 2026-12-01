@@ -285,6 +285,26 @@ public final class TiebaApi {
         } catch (Exception e) { return null; }
     }
 
+    /** 从本地缓存读取帖子的缩略图+摘要（浏览历史离线显示用） */
+    public static String[] getCachedPostPreview(String tid) {
+        String key = cacheKey("posts_" + tid + "_1");
+        String raw = loadCache(key);
+        if (raw == null) return new String[]{"", ""};
+        try {
+            JSONObject j = new JSONObject(raw);
+            JSONArray posts = j.optJSONArray("post_list");
+            if (posts == null || posts.length() == 0) return new String[]{"", ""};
+            JSONObject first = posts.optJSONObject(0);
+            if (first == null) return new String[]{"", ""};
+            List<String> imgs = new ArrayList<>();
+            String content = parseContent(first.optJSONArray("content"), imgs);
+            String img = imgs.isEmpty() ? "" : imgs.get(0);
+            String summary = content.replace("\n", " ").trim();
+            if (summary.length() > 100) summary = summary.substring(0, 100);
+            return new String[]{img, summary};
+        } catch (Exception e) { return new String[]{"", ""}; }
+    }
+
     /** 2. 帖子详情楼层（网络失败时读缓存，支持离线查看） */
     public static List<PostItem> getPosts(String tid, int pn) throws Exception {
         Map<String, String> d = base();
