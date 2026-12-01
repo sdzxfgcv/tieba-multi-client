@@ -292,9 +292,12 @@ public final class TiebaApi {
         if (raw == null) return new String[]{"", ""};
         try {
             JSONObject j = new JSONObject(raw);
-            JSONArray posts = j.optJSONArray("post_list");
-            if (posts == null || posts.length() == 0) return new String[]{"", ""};
-            JSONObject first = posts.optJSONObject(0);
+            // 主楼正文在 first_floor（post_list 从 3 楼开始，不含主楼！）
+            JSONObject first = j.optJSONObject("first_floor");
+            if (first == null) {
+                JSONArray posts = j.optJSONArray("post_list");
+                first = posts != null && posts.length() > 0 ? posts.optJSONObject(0) : null;
+            }
             if (first == null) return new String[]{"", ""};
             List<String> imgs = new ArrayList<>();
             String content = parseContent(first.optJSONArray("content"), imgs);
