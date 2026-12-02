@@ -32,6 +32,8 @@ public class HistoryActivity extends Activity {
             if (it == null || it.tid.isEmpty()) return;
             Intent i = new Intent(this, DetailActivity.class);
             i.putExtra("tid", it.tid); i.putExtra("title", it.title);
+            i.putExtra("summary", it.summary);
+            i.putExtra("image", it.imageUrls.isEmpty() ? "" : it.imageUrls.get(0));
             startActivity(i);
         });
     }

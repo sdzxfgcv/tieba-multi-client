@@ -83,6 +83,14 @@ public class DetailActivity extends Activity {
                     if (page == 1) adapter.clear();
                     adapter.addAll(r);
                     adapter.notifyDataSetChanged();
+                    if (page == 1 && !r.isEmpty()) {
+                        // 把首图+摘要写回历史，缓存被系统清理后也能离线展示
+                        TiebaApi.PostItem first = r.get(0);
+                        String img = first.imageUrls.isEmpty() ? "" : first.imageUrls.get(0);
+                        String sum = first.content == null ? "" : first.content.replace("\n", " ").trim();
+                        if (sum.length() > 100) sum = sum.substring(0, 100);
+                        HistoryManager.add(tid, getIntent().getStringExtra("title"), img, sum);
+                    }
                     String stat = "赞 " + TiebaApi.lastThreadAgree + " · 回复 " + TiebaApi.lastThreadReply
                             + " · 收藏 " + TiebaApi.lastThreadCollect;
                     if (r.isEmpty()) noMore = true;  // 没有更多楼层，停止自动翻页
@@ -100,9 +108,24 @@ public class DetailActivity extends Activity {
                         status.setText("已加载 " + adapter.getCount() + " 楼 · 离线仅看已缓存内容");
                     } else {
                         String msg = e.getMessage() == null ? "" : e.getMessage();
-                        status.setText(msg.contains("resolve host") || msg.contains("Unable to")
-                                ? "当前无网络，且该帖未缓存，请联网后再看"
-                                : "加载失败：" + msg);
+                        String sum = getIntent().getStringExtra("summary");
+                        String img = getIntent().getStringExtra("image");
+                        if (!TextUtils.isEmpty(sum) || !TextUtils.isEmpty(img)) {
+                            // 无缓存也无网络：用浏览历史里存的内容做离线预览，不再抛原始连接异常
+                            TiebaApi.PostItem ph = new TiebaApi.PostItem();
+                            ph.floor = "—"; ph.author = "离线预览";
+                            ph.content = TextUtils.isEmpty(sum) ? "（仅保存了图片，联网后可查看正文）" : sum;
+                            if (!TextUtils.isEmpty(img)) ph.imageUrls.add(img);
+                            adapter.add(ph);
+                            adapter.notifyDataSetChanged();
+                            noMore = true;
+                            status.setText("离线预览 · 该帖暂无缓存，联网后可加载完整帖子");
+                        } else {
+                            status.setText(msg.contains("网络连接失败") || msg.contains("resolve host")
+                                    || msg.contains("Unable to") || msg.contains("Failed to connect")
+                                    ? "当前无网络，且该帖未缓存，请联网后再看"
+                                    : "加载失败：" + msg);
+                        }
                     }
                     loading = false;
                 });

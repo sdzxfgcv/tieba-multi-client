@@ -71,3 +71,10 @@
 | `/c/f/excellent/personalized` | error_code 300000 |
 | `/mo/q/hotMessage/list` | 返回空 |
 | `/c/u/pc/userCard`、`/c/u/feed/myThread` | error_code 210009 |
+
+## 2026-12-02 补充（FluxTie 域名与详情兜底）
+
+- 有设备 DNS 把 `tieba.baidu.com` 解析到不可达 IP（`14.215.182.28:443`），同一接口换 `c.tieba.baidu.com` 可通。网络层改为按 `https://c.tieba.baidu.com` → `http://c.tieba.baidu.com` → `https://tieba.baidu.com` → `http://tieba.baidu.com` 自动切换，签名只依赖参数与路径，换域名无需重签。
+- FluxTie `MiniTiebaApi` 同款 APP 详情接口 `POST c.tieba.baidu.com/c/f/pb/page`（APP salt + 固定 cuid）实测 `error_code=0`、`post_list` 从第 1 楼开始且 `type=3` 图片字段齐全，作为 PC `/c/f/pb/page_pc` 失败时的兜底数据源。
+- 旧结论「`/c/f/excellent/personalized` 300000 弃用」已被后续实测推翻：POST 版带固定 cuid 匿名可用，首页推荐已采用该接口。
+- 浏览历史列表本身不联网；点开历史帖子时若 PC 接口失败且无本地缓存，会显示历史中持久化的首图/摘要离线预览，不再抛原始连接异常。

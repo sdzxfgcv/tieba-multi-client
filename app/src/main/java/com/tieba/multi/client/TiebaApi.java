@@ -103,45 +103,78 @@ public final class TiebaApi {
         return sb.toString();
     }
 
+    /** 多域名自动切换（FluxTie 同款思路）：c.tieba.baidu.com 优先，tieba.baidu.com / http 作兜底。
+     *  部分设备 DNS 会把 tieba.baidu.com 解析到不可达 IP（如 14.215.182.28:443），
+     *  换域名或换协议后同一个接口通常就能通。签名只依赖参数与路径，换 host 不需要重签。 */
     private static String request(String url, Map<String, String> params, boolean post) throws Exception {
-        HttpURLConnection conn = null;
+        String path = url;
+        String originalHost = BASE;
         try {
-            String full = post ? url : (url + (params.isEmpty() ? "" : "?" + encode(params)));
-            conn = (HttpURLConnection) new URL(full).openConnection();
-            conn.setRequestMethod(post ? "POST" : "GET");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(25000);
-            conn.setInstanceFollowRedirects(true);
-            conn.setUseCaches(false);  // 禁用 HTTP 缓存，保证推荐流每次请求都拿到新内容
-            conn.setRequestProperty("Cache-Control", "no-cache");
-            conn.setRequestProperty("User-Agent", UA);
-            conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
-            conn.setRequestProperty("Referer", "https://tieba.baidu.com/");
-            if (post) {
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-                byte[] body = encode(params).getBytes(StandardCharsets.UTF_8);
-                conn.setFixedLengthStreamingMode(body.length);
-                OutputStream os = conn.getOutputStream();
-                os.write(body); os.flush(); os.close();
+            URL u = new URL(url);
+            path = u.getPath();
+            originalHost = u.getProtocol() + "://" + u.getHost();
+        } catch (Exception ignore) {}
+
+        List<String> hosts = new ArrayList<>();
+        if (originalHost.startsWith("http://")) hosts.add(originalHost); // 明文接口（tbs）优先原样
+        hosts.add("https://c.tieba.baidu.com");      // FluxTie / TiebaLite 主 API 域名
+        hosts.add("http://c.tieba.baidu.com");       // FluxTie 大量接口实际走 80 端口
+        if (!originalHost.startsWith("http://")) hosts.add(originalHost);
+        hosts.add("https://tieba.baidu.com");
+        hosts.add("http://tieba.baidu.com");
+        List<String> candidates = new ArrayList<>();
+        for (String h : hosts) if (!candidates.contains(h)) candidates.add(h);
+
+        Exception last = null;
+        for (String host : candidates) {
+            HttpURLConnection conn = null;
+            try {
+                String full = host + path + (post || params.isEmpty() ? "" : "?" + encode(params));
+                conn = (HttpURLConnection) new URL(full).openConnection();
+                conn.setRequestMethod(post ? "POST" : "GET");
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(16000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache");
+                conn.setRequestProperty("User-Agent", UA);
+                conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9");
+                conn.setRequestProperty("Referer", "https://tieba.baidu.com/");
+                if (post) {
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                    byte[] body = encode(params).getBytes(StandardCharsets.UTF_8);
+                    conn.setFixedLengthStreamingMode(body.length);
+                    OutputStream os = conn.getOutputStream();
+                    os.write(body); os.flush(); os.close();
+                }
+                int code = conn.getResponseCode();
+                BufferedReader br = new BufferedReader(new InputStreamReader(
+                        code >= 400 ? conn.getErrorStream() : conn.getInputStream(), StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+                if (code != 200) throw new IOException("HTTP " + code + ": " + sb.substring(0, Math.min(200, sb.length())));
+                if (sb.indexOf("百度安全验证") >= 0) throw new IOException("触发百度安全验证，请稍后重试");
+                lastHost = host;
+                return sb.toString();
+            } catch (Exception e) {
+                last = e;
+                Log.w(TAG, "request failed on " + host + ": " + e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
             }
-            int code = conn.getResponseCode();
-            BufferedReader br = new BufferedReader(new InputStreamReader(
-                    code >= 400 ? conn.getErrorStream() : conn.getInputStream(), StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) sb.append(line);
-            br.close();
-            if (code != 200) throw new IOException("HTTP " + code + ": " + sb.substring(0, Math.min(200, sb.length())));
-            if (sb.indexOf("百度安全验证") >= 0) throw new IOException("触发百度安全验证，请稍后重试");
-            return sb.toString();
-        } catch (Exception e) {
-            Log.e(TAG, "request error", e);
-            throw e;
-        } finally {
-            if (conn != null) conn.disconnect();
         }
+        if (last instanceof java.net.ConnectException || last instanceof java.net.SocketTimeoutException
+                || last instanceof java.net.UnknownHostException || last instanceof java.net.SocketException) {
+            throw new IOException("网络连接失败（已尝试 c.tieba.baidu.com / tieba.baidu.com 多个域名），请检查网络后重试", last);
+        }
+        throw last;
     }
+
+    /** 最后一次成功使用的域名，供界面显示网络状态 */
+    public static String lastHost = "";
 
     private static Map<String, String> base() {
         Map<String, String> d = new LinkedHashMap<>();
@@ -315,12 +348,22 @@ public final class TiebaApi {
         signPc(d);
         String cacheKey = cacheKey("posts_" + tid + "_" + pn);
         String raw;
+        Exception netError = null;
         try {
             raw = request(BASE + "/c/f/pb/page_pc", d, true);
             saveCache(cacheKey, raw);  // 成功写缓存
         } catch (Exception e) {
+            netError = e;
             raw = loadCache(cacheKey); // 失败读缓存（离线可看）
-            if (raw == null) throw e;
+        }
+        if (raw == null) {
+            // PC 接口不可用且无缓存：改用 FluxTie(MiniTiebaApi) 同款 APP 详情接口兜底
+            try {
+                return getPostsApp(tid, pn);
+            } catch (Exception appErr) {
+                if (netError != null) throw netError;
+                throw appErr;
+            }
         }
         JSONObject j = new JSONObject(raw);
         JSONObject thread = j.optJSONObject("thread");
@@ -384,6 +427,54 @@ public final class TiebaApi {
             }
             JSONArray content = p.optJSONArray("content");
             it.content = parseContent(content, it.imageUrls);
+            list.add(it);
+        }
+        return list;
+    }
+
+    /** FluxTie MiniTiebaApi 同款 APP 详情接口：c.tieba.baidu.com/c/f/pb/page
+     *  PC page_pc 失败时的备用数据源；post_list 从第 1 楼开始，没有 first_floor 字段。 */
+    private static List<PostItem> getPostsApp(String tid, int pn) throws Exception {
+        Map<String, String> d = appBase();
+        d.put("kz", tid); d.put("pn", String.valueOf(pn)); d.put("rn", "30");
+        d.put("cuid", getCuid());
+        signApp(d);
+        String raw = request(APPBASE + "/c/f/pb/page", d, true);
+        JSONObject j = new JSONObject(raw);
+        checkError(j);
+        saveCache(cacheKey("posts_" + tid + "_" + pn), raw);
+        JSONObject thread = j.optJSONObject("thread");
+        if (thread != null) {
+            lastThreadAgree = thread.optString("agree_num", "0");
+            lastThreadReply = thread.optString("reply_num", "0");
+            lastThreadCollect = thread.optString("collect_num", "0");
+        }
+        List<PostItem> list = new ArrayList<>();
+        JSONArray posts = j.optJSONArray("post_list");
+        if (posts == null) return list;
+        JSONArray users = j.optJSONArray("user_list");
+        for (int i = 0; i < posts.length(); i++) {
+            JSONObject p = posts.optJSONObject(i);
+            if (p == null) continue;
+            PostItem it = new PostItem();
+            it.floor = p.optString("floor", "");
+            it.time = p.optString("time", "");
+            it.pid = p.optString("id", "");
+            JSONObject agree = p.optJSONObject("agree");
+            if (agree != null) it.agreeNum = agree.optString("agree_num", "0");
+            it.replyNum = p.optString("sub_post_number", p.optString("subpost_num", "0"));
+            it.author = p.optString("author_name", "");
+            if (it.author.isEmpty()) {
+                String aid = p.optString("author_id", "");
+                if (users != null) for (int u = 0; u < users.length(); u++) {
+                    JSONObject user = users.optJSONObject(u);
+                    if (user != null && aid.equals(user.optString("id", ""))) {
+                        it.author = user.optString("name_show", user.optString("name", ""));
+                        break;
+                    }
+                }
+            }
+            it.content = parseContent(p.optJSONArray("content"), it.imageUrls);
             list.add(it);
         }
         return list;

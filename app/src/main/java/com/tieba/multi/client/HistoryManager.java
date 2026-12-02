@@ -24,20 +24,34 @@ public final class HistoryManager {
         public java.util.List<String> imageUrls = new java.util.ArrayList<>();
     }
 
-    public static void add(String tid, String title) {
+    public static void add(String tid, String title) { add(tid, title, "", ""); }
+
+    /** 记录历史；同时把首图与摘要存进历史，缓存文件被系统清掉后列表仍能离线展示 */
+    public static void add(String tid, String title, String imageUrl, String summary) {
         if (prefs == null || tid == null || tid.isEmpty()) return;
         try {
             List<Item> items = load();
-            // 去重：已存在则移到最前
+            String keepImg = "", keepSum = "";
+            for (Item it : items) if (it.tid.equals(tid)) {
+                keepImg = it.imageUrls.isEmpty() ? "" : it.imageUrls.get(0);
+                keepSum = it.summary;
+                break;
+            }
             List<Item> out = new ArrayList<>();
-            out.add(new Item());
-            out.get(0).tid = tid; out.get(0).title = title;
+            Item head = new Item();
+            head.tid = tid; head.title = title == null ? "" : title;
+            String img = (imageUrl == null || imageUrl.isEmpty()) ? keepImg : imageUrl;
+            if (!img.isEmpty()) head.imageUrls.add(img);
+            head.summary = (summary == null || summary.isEmpty()) ? keepSum : summary;
+            out.add(head);
             for (Item it : items) if (!it.tid.equals(tid)) out.add(it);
             if (out.size() > 100) out = out.subList(0, 100);
             JSONArray arr = new JSONArray();
             for (Item it : out) {
                 JSONObject o = new JSONObject();
                 o.put("tid", it.tid); o.put("title", it.title);
+                o.put("image", it.imageUrls.isEmpty() ? "" : it.imageUrls.get(0));
+                o.put("summary", it.summary);
                 arr.put(o);
             }
             prefs.edit().putString(KEY, arr.toString()).apply();
@@ -56,10 +70,14 @@ public final class HistoryManager {
                 Item it = new Item();
                 it.tid = o.optString("tid", "");
                 it.title = o.optString("title", "");
-                // 从已缓存的帖子数据读缩略图+摘要（离线可看）
+                it.summary = o.optString("summary", "");
+                String storedImg = o.optString("image", "");
+                if (!storedImg.isEmpty()) it.imageUrls.add(storedImg);
+                // 历史里没存过（老版本记录）时，再从帖子缓存文件补图/摘要
                 String[] preview = TiebaApi.getCachedPostPreview(it.tid);
-                if (preview[0] != null && !preview[0].isEmpty()) it.imageUrls.add(preview[0]);
-                it.summary = preview[1] == null ? "" : preview[1];
+                if (it.imageUrls.isEmpty() && preview[0] != null && !preview[0].isEmpty())
+                    it.imageUrls.add(preview[0]);
+                if (it.summary.isEmpty() && preview[1] != null) it.summary = preview[1];
                 list.add(it);
             }
         } catch (Exception ignore) {}
